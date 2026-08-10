@@ -58,6 +58,13 @@ export function quickActions(snapshot, entity) {
   return candidates.filter(available).slice(0, 2).map((method) => ({ method, schema: available(method) }));
 }
 
+export function entityPowerAction(snapshot, entity) {
+  if (!entity?.available) return undefined;
+  const preferred = isActive(entity) ? "turnOff" : "turnOn";
+  if (availableAction(snapshot, entity, preferred)) return preferred;
+  return availableAction(snapshot, entity, "toggle") ? "toggle" : undefined;
+}
+
 export function stateDisplay(entity, translate) {
   const tr = (state) => translate?.(`state.${state}`) || ({ on: "开启", off: "关闭", open: "打开", closed: "关闭", locked: "已锁", unlocked: "未锁", home: "在家", not_home: "离家", idle: "空闲", playing: "播放中", paused: "已暂停", unavailable: "不可用", unknown: "未知" })[state];
   if (!entity.available) return tr("unavailable");

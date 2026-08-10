@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { availableAction, buildGroups, quickActions, stateDisplay } from "../webapp/model.js";
+import { availableAction, buildGroups, entityPowerAction, quickActions, stateDisplay } from "../webapp/model.js";
 
 const light = {
   entityId: "light.living_room",
@@ -61,6 +61,13 @@ test("actions are the catalog and runtime capability intersection", () => {
   assert.ok(availableAction(snapshot, light, "setBrightness"));
   assert.equal(availableAction(snapshot, light, "setColor"), undefined);
   assert.deepEqual(quickActions(snapshot, light).map((action) => action.method), ["turnOff", "setBrightness"]);
+});
+
+test("power action remains available independently from the tile feature", () => {
+  assert.equal(entityPowerAction(snapshot, light), "turnOff");
+  const offLight = { ...light, state: "off", availableActions: ["turnOn", "setBrightness"], actionAvailability: { turnOn: { available: true }, setBrightness: { available: true } } };
+  const offSnapshot = { ...snapshot, catalog: { light: { actions: { ...snapshot.catalog.light.actions, turnOn: { method: "turnOn", params: {} } } } } };
+  assert.equal(entityPowerAction(offSnapshot, offLight), "turnOn");
 });
 
 test("formats high-value entity state", () => {

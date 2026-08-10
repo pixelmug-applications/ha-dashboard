@@ -1,7 +1,7 @@
 import { availableAction } from "../../model.js";
 
 const DOMAIN_METHODS = {
-  light: ["setBrightness", "setColor", "setColorTemperature"],
+  light: ["turnOn", "turnOff", "toggle", "setBrightness", "setColor", "setColorTemperature"],
   climate: ["setTemperature", "setHvacMode"],
   cover: ["setPosition"], valve: ["setPosition"],
   fan: ["setPercentage", "oscillate"],

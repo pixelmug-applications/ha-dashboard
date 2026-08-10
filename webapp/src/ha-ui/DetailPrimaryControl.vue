@@ -2,7 +2,7 @@
 import { reactive, watch } from "vue";
 import { useI18n } from "../i18n.js";
 import { availableAction } from "../../model.js";
-import { hexToRgb, rgbToHex } from "../presentation.js";
+import LightDetailControl from "./LightDetailControl.vue";
 
 const props = defineProps({ entity: { type: Object, required: true }, snapshot: { type: Object, required: true }, busy: Boolean });
 const emit = defineEmits(["call"]);
@@ -12,7 +12,7 @@ watch(() => [props.entity.entityId, props.entity.state, props.entity.attributes]
 
 function sync() {
   const a = props.entity.attributes || {};
-  Object.assign(values, { brightness: Math.max(1, Math.round((Number(a.brightness) || 128) / 255 * 100)), color: rgbToHex(a.rgb_color || [255, 180, 100]), kelvin: a.color_temp_kelvin || 4000, temperature: a.temperature ?? 22, position: a.current_position ?? 50, percentage: a.percentage ?? 50, volume: a.volume_level ?? .5, humidity: a.humidity ?? 50, hvacMode: props.entity.state, mode: a.mode, operationMode: a.operation_mode, number: Number(props.entity.state) || 0, option: props.entity.state, oscillating: Boolean(a.oscillating), code: "" });
+  Object.assign(values, { temperature: a.temperature ?? 22, position: a.current_position ?? 50, percentage: a.percentage ?? 50, volume: a.volume_level ?? .5, humidity: a.humidity ?? 50, hvacMode: props.entity.state, mode: a.mode, operationMode: a.operation_mode, number: Number(props.entity.state) || 0, option: props.entity.state, oscillating: Boolean(a.oscillating), code: "" });
 }
 function has(method) { return Boolean(availableAction(props.snapshot, props.entity, method)); }
 function call(method, params) { emit("call", method, params); }
@@ -21,9 +21,7 @@ function alarmParams() { return values.code ? { code: values.code } : {}; }
 
 <template>
   <section class="primary-controls">
-    <div v-if="entity.domain === 'light' && has('setBrightness')" class="primary-control"><label>{{ t('field.brightness') }}<output>{{ values.brightness }}%</output></label><input v-model.number="values.brightness" type="range" min="1" max="100" :disabled="busy" @change="call('setBrightness', { percent: values.brightness })" /></div>
-    <div v-if="entity.domain === 'light' && has('setColor')" class="primary-control color-row"><span>{{ t('field.color') }}</span><input v-model="values.color" type="color" :disabled="busy" @change="call('setColor', { rgb_color: hexToRgb(values.color) })" /></div>
-    <div v-if="entity.domain === 'light' && has('setColorTemperature')" class="primary-control"><label>{{ t('action.setColorTemperature') }}<output>{{ values.kelvin }} K</output></label><input v-model.number="values.kelvin" type="range" :min="entity.attributes?.min_color_temp_kelvin || 2000" :max="entity.attributes?.max_color_temp_kelvin || 6500" step="50" :disabled="busy" @change="call('setColorTemperature', { kelvin: values.kelvin })" /></div>
+    <LightDetailControl v-if="entity.domain === 'light'" :entity="entity" :snapshot="snapshot" :busy="busy" @call="(method, params) => call(method, params)" />
 
     <div v-if="['climate', 'water_heater'].includes(entity.domain) && has('setTemperature')" class="primary-control"><label>{{ t('field.targetTemperature') }}<output>{{ values.temperature }}°</output></label><input v-model.number="values.temperature" type="range" :min="entity.attributes?.min_temp || 7" :max="entity.attributes?.max_temp || (entity.domain === 'climate' ? 35 : 100)" :step="entity.attributes?.target_temp_step || 0.5" :disabled="busy" @change="call('setTemperature', { temperature: values.temperature })" /></div>
     <label v-if="entity.domain === 'climate' && has('setHvacMode')" class="primary-select">{{ t('field.hvac_mode') }}<select v-model="values.hvacMode" :disabled="busy" @change="call('setHvacMode', { mode: values.hvacMode })"><option v-for="mode in entity.attributes?.hvac_modes || []" :key="mode" :value="mode">{{ mode }}</option></select></label>
