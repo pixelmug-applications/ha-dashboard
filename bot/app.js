@@ -6,9 +6,11 @@ import { fileURLToPath } from "node:url";
 import { HassBridge, HassWebAppGateway } from "../../jeejio-bubble/devices/hass/index.js";
 import { BubbleBot, InlineKeyboard } from "../../jeejio-bubble/sdk/BubbleSDK.js";
 import config from "./config.js";
+import { HAIconResolver } from "./ha-icon-resolver.js";
 
 const appRoot = fileURLToPath(new URL("..", import.meta.url));
 const mpsRoot = join(appRoot, "..");
+const mdiRoot = join(appRoot, "node_modules", "@mdi", "svg", "svg");
 const port = Number(process.env.HA_DASHBOARD_PORT || config.webapp?.port || 8791);
 const host = process.env.HA_DASHBOARD_HOST || config.webapp?.host;
 const webAppUrl = config.webapp?.url || `http://${host}:${port}/ha-dashboard/webapp/dist/index.html`;
@@ -35,6 +37,7 @@ const gateway = new HassWebAppGateway({
   allowControl: config.webapp?.allowControl !== false,
   authorize: ({ ctx }) => isAllowedUser(ctx.from),
 });
+const iconResolver = new HAIconResolver(hass);
 
 bot.on("error", (ctx) => console.error("[ha-dashboard]", ctx.error));
 bot.on("message", async (ctx) => {
@@ -54,6 +57,29 @@ let server;
 try {
   await hass.start();
   gateway.start();
+  gateway.register("icons.resolve", async (ctx) => {
+    gateway.touchSession(ctx);
+    const entityIds = ctx.webAppData?.payload?.entityIds;
+    if (!Array.isArray(entityIds) || entityIds.length > 250) throw requestError(400, "entityIds must be an array of at most 250 items");
+    return iconResolver.resolveMany(entityIds);
+  });
+  gateway.register("history.get", async (ctx) => {
+    gateway.touchSession(ctx);
+    const payload = ctx.webAppData?.payload || {};
+    const entityId = String(payload.entityId || "");
+    if (!hass.entities.get(entityId)) throw requestError(404, "Unknown entity");
+    const hours = Math.min(168, Math.max(1, Number(payload.hours) || 24));
+    const end = new Date();
+    const start = new Date(end.getTime() - hours * 60 * 60 * 1000);
+    const history = await hass.client.request("history/history_during_period", {
+      start_time: start.toISOString(),
+      end_time: end.toISOString(),
+      entity_ids: [entityId],
+      minimal_response: false,
+      no_attributes: true,
+    });
+    return { entityId, start: start.toISOString(), end: end.toISOString(), states: history?.[entityId] || [] };
+  });
   server = await serveStatic();
   await bot.setCommands([
     { command: "ha", description: "打开 Home Assistant 家庭面板" },
@@ -116,6 +142,14 @@ function serveStatic() {
   const httpServer = createServer(async (request, response) => {
     try {
       const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
+      const mdiMatch = url.pathname.match(/^\/mdi\/([a-z0-9-]+)\.svg$/);
+      if (mdiMatch) {
+        const iconPath = join(mdiRoot, `${mdiMatch[1]}.svg`);
+        if (!(await stat(iconPath)).isFile()) return send(response, 404, "Not found");
+        response.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=31536000, immutable" });
+        createReadStream(iconPath).pipe(response);
+        return;
+      }
       const pathname = url.pathname === "/" ? "/ha-dashboard/webapp/dist/index.html" : decodeURIComponent(url.pathname);
       const filePath = normalize(join(mpsRoot, pathname));
       const rel = relative(mpsRoot, filePath);
@@ -135,6 +169,12 @@ function serveStatic() {
     httpServer.once("error", reject);
     httpServer.listen(port, "0.0.0.0", () => resolve(httpServer));
   });
+}
+
+function requestError(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  return error;
 }
 
 function send(response, status, body) {

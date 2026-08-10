@@ -6,6 +6,8 @@
 - 实时展示 Entity 状态；
 - 在卡片上执行常用快捷操作；
 - 在详情面板中按 HA Domain Catalog 展示实体支持的全部 GUI 操作。
+- 使用与 Home Assistant 相同版本的 Material Design Icons，尊重用户和 Integration 的动态图标。
+- 详情面板提供控制、最近 24 小时历史和实体信息三个轻量页面。
 
 它不提供 Home Assistant 登录、集成安装、设备配置和自动化编辑。HA Long-Lived Access Token 只保存在 Bot 进程中，不会发送给 WebApp。状态变化提醒和 PixelMug Mini 看板将在后续阶段实现。
 
@@ -37,6 +39,8 @@ HA Core ←→ HassBridge / Catalog ←→ HassWebAppGateway ←→ Bubble WebAp
 四个标签页不建立四份数据：它们是同一份 Entity 集合的不同索引。页面始终显示 Registry 中已经存在的 Device、Floor、Area 和 Label，点击分组后才展开 Entity；即使分组为空也保留。未分配 Entity 不混入任何兜底分组。Entity 的有效 Area/Floor 由 HassBridge 计算；Label 可多选，因此同一 Entity 可以出现在多个标签组中。
 
 卡片和详情面板只显示 Catalog 已建模且运行时可用的操作。未知 Domain 仍可展示状态，但不会向用户暴露任意原始 service call。
+
+图标解析和历史读取均由 Bot 暴露受限接口：WebApp 不能直接访问 HA Token，也不能执行任意 HA WebSocket 命令。MDI SVG 通过 `/mdi/<name>.svg` 按需提供，不会整体打入 WebApp bundle。
 
 ## 测试
 

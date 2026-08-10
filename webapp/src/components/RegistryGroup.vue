@@ -2,6 +2,7 @@
 import { ref, watch } from "vue";
 import { useI18n } from "../i18n.js";
 import { groupGlyph } from "../presentation.js";
+import MdiIcon from "../ha-ui/MdiIcon.vue";
 import EntityCard from "./EntityCard.vue";
 
 const props = defineProps({ group: { type: Object, required: true }, snapshot: { type: Object, required: true }, forceExpanded: Boolean });
@@ -14,7 +15,7 @@ watch(() => props.forceExpanded, (value) => { if (value) expanded.value = true; 
 <template>
   <section class="group" :class="{ expanded }">
     <button class="group-header" type="button" :aria-expanded="expanded" @click="expanded = !expanded">
-      <div class="group-icon">{{ groupGlyph(group) }}</div>
+      <div class="group-icon"><MdiIcon v-if="group.icon?.startsWith('mdi:')" :icon="group.icon" :size="20" /><template v-else>{{ groupGlyph(group) }}</template></div>
       <div><h2>{{ group.name }}</h2><p>{{ t('browse.entities', { count: group.entities.length }) }}</p></div>
       <span class="chevron">›</span>
     </button>

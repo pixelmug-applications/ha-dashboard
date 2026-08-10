@@ -1,17 +1,20 @@
 <script setup>
-import { computed, reactive, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "../i18n.js";
 import { availableAction, entityCatalog, stateDisplay } from "../../model.js";
-import { domainGlyph, formatValue, hexToRgb, relativeTime, rgbToHex } from "../presentation.js";
+import { formatValue, hexToRgb, relativeTime, rgbToHex } from "../presentation.js";
+import EntityIcon from "../ha-ui/EntityIcon.vue";
+import HistoryPanel from "../ha-ui/HistoryPanel.vue";
 import ActionForm from "./ActionForm.vue";
 
-const props = defineProps({ entity: { type: Object, required: true }, snapshot: { type: Object, required: true }, busy: Boolean, message: { type: Object, default: () => ({}) } });
+const props = defineProps({ entity: { type: Object, required: true }, snapshot: { type: Object, required: true }, busy: Boolean, message: { type: Object, default: () => ({}) }, loadHistory: { type: Function, required: true } });
 const emit = defineEmits(["close", "call"]);
 const { t, te } = useI18n();
 const controls = reactive({});
 const contract = computed(() => entityCatalog(props.snapshot, props.entity));
 const actions = computed(() => Object.entries(contract.value.actions || {}).filter(([method]) => availableAction(props.snapshot, props.entity, method)));
 const attributes = computed(() => [["state", props.entity.state], ...Object.entries(props.entity.attributes || {}).filter(([key]) => !["friendly_name", "icon"].includes(key))]);
+const tab = ref("control");
 
 function syncControls() {
   const a = props.entity.attributes || {};
@@ -27,6 +30,7 @@ function syncControls() {
   });
 }
 watch(() => [props.entity.entityId, props.entity.state, props.entity.attributes], syncControls, { immediate: true, deep: true });
+watch(() => props.entity.entityId, () => { tab.value = actions.value.length ? "control" : "history"; }, { immediate: true });
 
 function has(method) { return Boolean(availableAction(props.snapshot, props.entity, method)); }
 function label(method) { return te(`action.${method}`) ? t(`action.${method}`) : method; }
@@ -40,12 +44,19 @@ function call(method, params = {}) { emit("call", props.entity, method, params);
     <div class="detail-dialog" role="presentation" @click.self="$emit('close')">
       <article class="detail-sheet" role="dialog" aria-modal="true" :aria-label="entity.name || entity.entityId">
         <header class="detail-header">
-          <div class="entity-icon">{{ domainGlyph(entity.domain) }}</div>
+          <EntityIcon :entity="entity" :snapshot="snapshot" :size="27" />
           <div><h2>{{ entity.name || entity.entityId }}</h2><p>{{ entity.entityId }}</p></div>
           <button class="close" :aria-label="t('detail.close')" @click="$emit('close')">×</button>
         </header>
         <div class="hero-state"><strong>{{ stateDisplay(entity, t) }}</strong><span>{{ relativeTime(entity.lastUpdated, t) }}</span></div>
 
+        <nav class="detail-tabs">
+          <button v-if="actions.length" type="button" :class="{ active: tab === 'control' }" @click="tab = 'control'">{{ t('detail.controls') }}</button>
+          <button type="button" :class="{ active: tab === 'history' }" @click="tab = 'history'">{{ t('detail.history') }}</button>
+          <button type="button" :class="{ active: tab === 'info' }" @click="tab = 'info'">{{ t('detail.info') }}</button>
+        </nav>
+
+        <template v-if="tab === 'control'">
         <section class="primary-controls">
           <div v-if="entity.domain === 'light' && has('setBrightness')" class="primary-control"><label>{{ t('field.brightness') }}<output>{{ controls.brightness }}%</output></label><input v-model.number="controls.brightness" type="range" min="1" max="100" @change="call('setBrightness', { percent: controls.brightness })" /></div>
           <div v-if="entity.domain === 'light' && has('setColor')" class="primary-control color-row"><span>{{ t('field.color') }}</span><input v-model="controls.color" type="color" @change="call('setColor', { rgb_color: hexToRgb(controls.color) })" /></div>
@@ -63,9 +74,12 @@ function call(method, params = {}) { emit("call", props.entity, method, params);
             <ActionForm v-else :entity="entity" :method="method" :schema="schema" :busy="busy" @call="(calledMethod, params) => call(calledMethod, params)" />
           </template>
         </div></section>
-
-        <details class="attributes"><summary>{{ t('detail.info') }}</summary><dl><template v-for="([key, value]) in attributes" :key="key"><dt>{{ fieldLabel(key) }}</dt><dd>{{ formatValue(value) }}</dd></template></dl></details>
         <p class="message" :class="{ error: message.error }" role="status">{{ message.text }}</p>
+        </template>
+
+        <HistoryPanel v-else-if="tab === 'history'" :entity="entity" :load="loadHistory" />
+
+        <section v-else class="entity-info-panel"><h3>{{ t('detail.entityInfo') }}</h3><dl><template v-for="([key, value]) in attributes" :key="key"><dt>{{ fieldLabel(key) }}</dt><dd>{{ formatValue(value) }}</dd></template></dl></section>
       </article>
     </div>
   </Teleport>

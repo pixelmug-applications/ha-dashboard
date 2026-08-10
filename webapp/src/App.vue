@@ -7,7 +7,7 @@ import EntityDetail from "./components/EntityDetail.vue";
 import RegistryGroup from "./components/RegistryGroup.vue";
 
 const { t } = useI18n();
-const snapshot = reactive({ connected: false, config: {}, services: {}, catalog: {}, entities: [], registries: {} });
+const snapshot = reactive({ connected: false, config: {}, services: {}, catalog: {}, entities: [], registries: {}, icons: {} });
 const activeView = ref("device");
 const query = ref("");
 const activeEntityId = ref();
@@ -16,6 +16,7 @@ const busy = ref(false);
 const message = reactive({ text: "", error: false });
 const error = ref("");
 let webapp;
+const iconRefreshTimers = new Map();
 
 const groups = computed(() => buildGroups(snapshot, activeView.value, query.value));
 const entityCount = computed(() => groups.value.reduce((sum, group) => sum + group.entities.length, 0));
@@ -30,6 +31,7 @@ onMounted(async () => {
     const response = await webapp.request("ha.bootstrap");
     replaceSnapshot(response.result);
     connection.value = response.result.connected === false ? "offline" : "online";
+    loadIcons(snapshot.entities);
   } catch (cause) {
     connection.value = "failed";
     error.value = cause.message;
@@ -42,8 +44,9 @@ function bindBridgeEvents() {
     if (!payload.entity && index >= 0) snapshot.entities.splice(index, 1);
     else if (payload.entity && index >= 0) snapshot.entities[index] = payload.entity;
     else if (payload.entity) snapshot.entities.push(payload.entity);
+    if (payload.entity) scheduleIconLoad(payload.entity);
   });
-  webapp.on("ha.registriesChanged", ({ payload }) => { snapshot.registries = payload.registries; snapshot.entities = payload.entities; });
+  webapp.on("ha.registriesChanged", ({ payload }) => { snapshot.registries = payload.registries; snapshot.entities = payload.entities; loadIcons(payload.entities); });
   webapp.on("ha.servicesChanged", ({ payload }) => { snapshot.services = payload.services; if (payload.entities) snapshot.entities = payload.entities; });
   webapp.on("ha.catalogChanged", ({ payload }) => {
     snapshot.catalog[payload.domain] = payload.contract;
@@ -51,6 +54,30 @@ function bindBridgeEvents() {
     snapshot.entities = snapshot.entities.map((entity) => replacements.get(entity.entityId) || entity);
   });
   webapp.on("ha.connectionChanged", ({ payload }) => { connection.value = payload.connected ? "online" : "offline"; });
+}
+
+async function loadIcons(entities) {
+  const entityIds = entities.map((entity) => entity.entityId).filter(Boolean);
+  if (!entityIds.length) return;
+  try {
+    const response = await webapp.request("ha.icons.resolve", { entityIds });
+    Object.assign(snapshot.icons, response.result?.icons || {});
+  } catch {
+    // Local domain/device-class fallbacks keep the dashboard usable with older gateways.
+  }
+}
+
+function scheduleIconLoad(entity) {
+  clearTimeout(iconRefreshTimers.get(entity.entityId));
+  iconRefreshTimers.set(entity.entityId, setTimeout(() => {
+    iconRefreshTimers.delete(entity.entityId);
+    loadIcons([entity]);
+  }, 500));
+}
+
+async function loadHistory(entityId, hours = 24) {
+  const response = await webapp.request("ha.history.get", { entityId, hours });
+  return response.result?.states || [];
 }
 
 function replaceSnapshot(value) {
@@ -99,5 +126,5 @@ async function callEntity(entity, method, params = {}) {
     </section>
     <section v-else class="empty"><div>⌂</div><h2>{{ t('browse.emptyTitle') }}</h2><p>{{ t('browse.emptyBody') }}</p></section>
   </main>
-  <EntityDetail v-if="activeEntity" :entity="activeEntity" :snapshot="snapshot" :busy="busy" :message="message" @close="activeEntityId = undefined" @call="callEntity" />
+  <EntityDetail v-if="activeEntity" :entity="activeEntity" :snapshot="snapshot" :busy="busy" :message="message" :load-history="loadHistory" @close="activeEntityId = undefined" @call="callEntity" />
 </template>
