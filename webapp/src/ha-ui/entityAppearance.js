@@ -62,6 +62,11 @@ export function isEntityActive(entity) {
 function stateIcon(entity) {
   const dc = entity.attributes?.device_class;
   const active = isEntityActive(entity);
+  if (entity.domain === "sensor" && dc === "battery") {
+    const value = Math.max(0, Math.min(100, Number(entity.state) || 0));
+    const level = Math.round(value / 10) * 10;
+    return level >= 100 ? "mdi:battery" : level <= 0 ? "mdi:battery-outline" : `mdi:battery-${level}`;
+  }
   if (entity.domain === "binary_sensor" && dc) {
     const variants = { door: ["mdi:door-open", "mdi:door-closed"], window: ["mdi:window-open", "mdi:window-closed"], motion: ["mdi:motion-sensor", "mdi:motion-sensor-off"], occupancy: ["mdi:home-account", "mdi:home-outline"], moisture: ["mdi:water-alert", "mdi:water-off"], smoke: ["mdi:smoke-detector-alert", "mdi:smoke-detector"] };
     return variants[dc]?.[active ? 0 : 1];
@@ -70,6 +75,10 @@ function stateIcon(entity) {
   if (entity.domain === "lock") return entity.state === "locked" ? "mdi:lock" : "mdi:lock-open-variant";
   if (entity.domain === "light") return entity.state === "on" ? "mdi:lightbulb-on" : "mdi:lightbulb";
   if (entity.domain === "fan") return entity.state === "on" ? "mdi:fan" : "mdi:fan-off";
+  if (entity.domain === "climate") return ({ heat: "mdi:fire", cool: "mdi:snowflake", dry: "mdi:water-percent", fan_only: "mdi:fan", heat_cool: "mdi:sun-snowflake-variant", off: "mdi:thermostat-off" })[entity.state];
+  if (entity.domain === "media_player") return entity.state === "playing" ? "mdi:cast-audio" : "mdi:speaker";
+  if (entity.domain === "vacuum") return entity.state === "cleaning" ? "mdi:robot-vacuum" : "mdi:robot-vacuum-variant";
+  if (entity.domain === "alarm_control_panel") return entity.state === "disarmed" ? "mdi:shield-off" : entity.state === "triggered" ? "mdi:shield-alert" : "mdi:shield-lock";
   return undefined;
 }
 
@@ -79,6 +88,11 @@ function entityColor(entity, active) {
   if (entity.domain === "light" && active && Array.isArray(entity.attributes?.rgb_color)) return `rgb(${entity.attributes.rgb_color.slice(0, 3).join(",")})`;
   if (entity.domain === "climate") return ({ heat: "#ff6d00", cooling: "#2196f3", cool: "#2196f3", heat_cool: "#ffb300", auto: "#00bcd4", dry: "#ffc107", fan_only: "#00bcd4" })[entity.attributes?.hvac_action] || ({ heat: "#ff6d00", cool: "#2196f3", heat_cool: "#ffb300", auto: "#00bcd4", dry: "#ffc107", fan_only: "#00bcd4" })[entity.state] || "#9e9e9e";
   if (entity.domain === "binary_sensor" && active) return ["smoke", "gas", "carbon_monoxide", "moisture"].includes(dc) ? "#f44336" : "#ffc107";
+  if (entity.domain === "alarm_control_panel") return entity.state === "triggered" ? "#f44336" : entity.state === "disarmed" ? "#9e9e9e" : "#ff9800";
+  if (entity.domain === "lock") return entity.state === "jammed" ? "#f44336" : entity.state === "locked" ? "#9e9e9e" : "#ffc107";
+  if (entity.domain === "media_player" && active) return "#03a9f4";
+  if (["vacuum", "lawn_mower"].includes(entity.domain) && active) return "#00bfa5";
+  if (entity.domain === "update" && entity.state === "on") return "#03a9f4";
   if (entity.domain === "sensor") {
     if (dc === "battery" && Number(entity.state) <= 20) return "#f44336";
     if (["temperature", "humidity", "power", "energy", "carbon_dioxide"].includes(dc)) return "#4b86b4";

@@ -23,6 +23,14 @@ test("web appearance falls back by device class and colors state", () => {
   assert.equal(resolveEntityAppearance(snapshot, entity).color, "#ffc107");
 });
 
+test("web appearance presents battery level and alarm state", () => {
+  const snapshot = { icons: {}, registries: { entities: [] } };
+  const battery = { entityId: "sensor.battery", domain: "sensor", state: "18", available: true, attributes: { device_class: "battery" } };
+  const alarm = { entityId: "alarm_control_panel.home", domain: "alarm_control_panel", state: "triggered", available: true, attributes: {} };
+  assert.equal(resolveEntityIcon(snapshot, battery), "mdi:battery-20");
+  assert.equal(resolveEntityAppearance(snapshot, alarm).color, "#f44336");
+});
+
 function fakeBridge(registry = {}) {
   const entity = { entityId: "sensor.example", domain: "sensor", state: "22", available: true, attributes: { device_class: "temperature" } };
   return {

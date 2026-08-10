@@ -76,8 +76,17 @@ function scheduleIconLoad(entity) {
 }
 
 async function loadHistory(entityId, hours = 24) {
-  const response = await webapp.request("ha.history.get", { entityId, hours });
-  return response.result?.states || [];
+  const requests = await Promise.allSettled([
+    webapp.request("ha.history.get", { entityId, hours }),
+    webapp.request("ha.statistics.get", { entityId, hours }),
+    webapp.request("ha.logbook.get", { entityId, hours }),
+  ]);
+  if (requests[0].status === "rejected" && requests[1].status === "rejected" && requests[2].status === "rejected") throw requests[0].reason;
+  return {
+    states: requests[0].status === "fulfilled" ? requests[0].value.result?.states || [] : [],
+    statistics: requests[1].status === "fulfilled" ? requests[1].value.result?.statistics || [] : [],
+    events: requests[2].status === "fulfilled" ? requests[2].value.result?.events || [] : [],
+  };
 }
 
 function replaceSnapshot(value) {

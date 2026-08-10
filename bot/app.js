@@ -80,6 +80,22 @@ try {
     });
     return { entityId, start: start.toISOString(), end: end.toISOString(), states: history?.[entityId] || [] };
   });
+  gateway.register("statistics.get", async (ctx) => {
+    gateway.touchSession(ctx);
+    const { entityId, start, end } = historyWindow(ctx.webAppData?.payload, hass);
+    const statistics = await hass.client.request("recorder/statistics_during_period", {
+      start_time: start.toISOString(), end_time: end.toISOString(), statistic_ids: [entityId], period: "hour",
+    });
+    return { entityId, statistics: statistics?.[entityId] || [] };
+  });
+  gateway.register("logbook.get", async (ctx) => {
+    gateway.touchSession(ctx);
+    const { entityId, start, end } = historyWindow(ctx.webAppData?.payload, hass);
+    const events = await hass.client.request("logbook/get_events", {
+      start_time: start.toISOString(), end_time: end.toISOString(), entity_ids: [entityId],
+    });
+    return { entityId, events: Array.isArray(events) ? events : [] };
+  });
   server = await serveStatic();
   await bot.setCommands([
     { command: "ha", description: "打开 Home Assistant 家庭面板" },
@@ -175,6 +191,14 @@ function requestError(code, message) {
   const error = new Error(message);
   error.code = code;
   return error;
+}
+
+function historyWindow(payload = {}, bridge) {
+  const entityId = String(payload.entityId || "");
+  if (!bridge.entities.get(entityId)) throw requestError(404, "Unknown entity");
+  const hours = Math.min(168, Math.max(1, Number(payload.hours) || 24));
+  const end = new Date();
+  return { entityId, end, start: new Date(end.getTime() - hours * 60 * 60 * 1000) };
 }
 
 function send(response, status, body) {

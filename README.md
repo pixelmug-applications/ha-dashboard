@@ -5,9 +5,10 @@
 - 按设备、楼层、区域和标签浏览 Home Assistant 实体；
 - 实时展示 Entity 状态；
 - 在卡片上执行常用快捷操作；
-- 在详情面板中按 HA Domain Catalog 展示实体支持的全部 GUI 操作。
-- 使用与 Home Assistant 相同版本的 Material Design Icons，尊重用户和 Integration 的动态图标。
-- 详情面板提供控制、最近 24 小时历史和实体信息三个轻量页面。
+- 在详情面板中按 HA Domain Catalog 展示实体支持的全部 GUI 操作；
+- 使用与 Home Assistant 相同版本的 Material Design Icons，尊重用户和 Integration 的动态图标；
+- 为灯光、温控、窗帘、风扇、媒体、安防等常用 Domain 提供 HA 风格的 Tile Feature 和专用控制；
+- 详情面板提供控制、最近 24 小时历史和实体信息三个轻量页面，并组合短期状态、长期统计与 Logbook 事件。
 
 它不提供 Home Assistant 登录、集成安装、设备配置和自动化编辑。HA Long-Lived Access Token 只保存在 Bot 进程中，不会发送给 WebApp。状态变化提醒和 PixelMug Mini 看板将在后续阶段实现。
 
@@ -40,7 +41,7 @@ HA Core ←→ HassBridge / Catalog ←→ HassWebAppGateway ←→ Bubble WebAp
 
 卡片和详情面板只显示 Catalog 已建模且运行时可用的操作。未知 Domain 仍可展示状态，但不会向用户暴露任意原始 service call。
 
-图标解析和历史读取均由 Bot 暴露受限接口：WebApp 不能直接访问 HA Token，也不能执行任意 HA WebSocket 命令。MDI SVG 通过 `/mdi/<name>.svg` 按需提供，不会整体打入 WebApp bundle。
+图标解析和历史读取均由 Bot 暴露受限接口：WebApp 不能直接访问 HA Token，也不能执行任意 HA WebSocket 命令。历史、统计与 Logbook 请求固定为已知单个 Entity，时间窗口限制在 1–168 小时。MDI SVG 通过 `/mdi/<name>.svg` 按需提供，不会整体打入 WebApp bundle。
 
 ## 测试
 
