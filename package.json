@@ -1,0 +1,17 @@
+{
+  "name": "pixelmug-ha-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bot": "node bot/app.js",
+    "dev": "vite --config webapp/vite.config.js",
+    "build": "vite build --config webapp/vite.config.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@vitejs/plugin-vue": "^5.0.4",
+    "vite": "^5.0.8",
+    "vue": "^3.4.21"
+  }
+}
