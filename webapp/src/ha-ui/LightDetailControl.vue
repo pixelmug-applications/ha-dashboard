@@ -4,6 +4,7 @@ import { useI18n } from "../i18n.js";
 import { availableAction, entityPowerAction } from "../../model.js";
 import { hexToRgb, rgbToHex } from "../presentation.js";
 import MdiIcon from "./MdiIcon.vue";
+import { openNativeColorPicker } from "./colorPicker.js";
 
 const props = defineProps({ entity: { type: Object, required: true }, snapshot: { type: Object, required: true }, busy: Boolean });
 const emit = defineEmits(["call"]);
@@ -11,6 +12,7 @@ const { t } = useI18n();
 const mode = ref("brightness");
 const brightness = ref(50);
 const color = ref("#ffb36b");
+const colorInput = ref();
 const kelvin = ref(4000);
 const colorPresets = ["#ff8200", "#ffbc84", "#ffe1cc", "#fffdf5", "#73a7ff", "#c77cf2", "#ee83df", "#ff6958"];
 const temperaturePresets = [2200, 2700, 3500, 4500, 6500];
@@ -43,6 +45,7 @@ function applyColor(value) {
   color.value = value; mode.value = "color";
   call("setColor", { rgb_color: hexToRgb(value) });
 }
+function openColorPicker() { openNativeColorPicker(colorInput.value); }
 function applyTemperature(value) {
   kelvin.value = Math.min(maxKelvin.value, Math.max(minKelvin.value, value)); mode.value = "temperature";
   call("setColorTemperature", { kelvin: kelvin.value });
@@ -65,9 +68,10 @@ function applyTemperature(value) {
       <button v-if="canTemperature" type="button" :class="{ active: mode === 'temperature' }" :title="t('action.setColorTemperature')" @click="mode = 'temperature'"><span class="temperature-wheel"></span></button>
     </nav>
 
-    <div v-if="mode !== 'temperature' && canColor" class="light-presets">
+    <div v-if="mode === 'color' && canColor" class="light-presets">
       <button v-for="preset in colorPresets" :key="preset" type="button" :style="{ background: preset }" :aria-label="`${t('field.color')} ${preset}`" :disabled="busy" @click="applyColor(preset)"></button>
-      <label class="light-custom-color" :title="t('field.color')"><input v-model="color" type="color" :disabled="busy" @change="applyColor(color)" /><MdiIcon icon="mdi:palette" :size="23" /></label>
+      <button type="button" class="light-custom-color" :title="t('field.color')" :aria-label="t('field.color')" :disabled="busy" @click="openColorPicker"><MdiIcon icon="mdi:palette" :size="23" /></button>
+      <input ref="colorInput" class="color-picker-input" :value="color" type="color" :disabled="busy" tabindex="-1" aria-hidden="true" @input="color = $event.target.value" @change="applyColor($event.target.value)" />
     </div>
     <div v-else-if="mode === 'temperature' && canTemperature" class="light-presets temperature-presets">
       <button v-for="preset in temperaturePresets" :key="preset" type="button" :style="{ '--preset-kelvin': preset }" :aria-label="`${preset} K`" :disabled="busy" @click="applyTemperature(preset)"><span>{{ preset }}</span></button>
