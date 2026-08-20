@@ -1,5 +1,5 @@
 export function domainGlyph(domain) {
-  return ({ light: "☀", switch: "⏻", sensor: "◉", binary_sensor: "◆", climate: "❄", cover: "▤", lock: "▣", fan: "✣", media_player: "▶", camera: "◉", person: "●", device_tracker: "⌖", automation: "↯", scene: "✦", script: "▷", vacuum: "◌", weather: "☁", update: "⇧", alarm_control_panel: "⚠", button: "●" })[domain] || "◇";
+  return ({ light: "☀", switch: "⏻", sensor: "◉", binary_sensor: "◆", climate: "❄", cover: "▤", lock: "▣", fan: "✣", media_player: "▶", camera: "◉", person: "●", device_tracker: "⌖", automation: "↯", scene: "✦", script: "▷", vacuum: "◌", weather: "☁", alarm_control_panel: "⚠", button: "●" })[domain] || "◇";
 }
 
 export function groupGlyph(group) {

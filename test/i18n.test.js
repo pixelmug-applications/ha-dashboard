@@ -10,6 +10,23 @@ test("translates and interpolates UI text", () => {
   assert.equal(translate("view.device", "zh-CN"), "设备");
   assert.equal(translate("view.device", "en-US"), "Devices");
   assert.equal(translate("browse.entities", "en-US", { count: 3 }), "3 entities");
+  assert.equal(translate("state.mowing", "en-US"), "Mowing");
+  assert.equal(translate("state.paused", "en-US"), "Paused");
+  assert.equal(translate("state.docked", "en-US"), "Docked");
+  assert.equal(translate("state.cleaning", "en-US"), "Cleaning");
+  assert.equal(translate("state.returning", "en-US"), "Returning to dock");
+  assert.equal(translate("option.yes", "en-US"), "Yes");
+  assert.equal(translate("option.eco", "en-US"), "Eco");
+  assert.equal(translate("option.boost", "zh-CN"), "增强");
+  assert.equal(translate("option.normal", "en-US"), "Normal");
+  assert.equal(translate("field.currentTemperature", "en-US"), "Current temperature");
+  assert.equal(translate("field.currentHumidity", "en-US"), "Current humidity");
+  assert.equal(translate("state.heat", "en-US"), "Heat");
+  assert.equal(translate("state.heating", "en-US"), "Heating");
+  assert.equal(translate("state.cool", "zh-CN"), "制冷");
+  assert.equal(translate("option.no", "zh-CN"), "否");
+  assert.equal(translate("state.opening", "en-US"), "Opening");
+  assert.equal(translate("state.closing", "en-US"), "Closing");
 });
 
 test("uses JeeWeb.Language as the only locale source", () => {

@@ -1,12 +1,14 @@
 import { createReadStream } from "node:fs";
+import { Buffer } from "node:buffer";
 import { stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HassBridge, HassWebAppGateway } from "../../jeejio-bubble/devices/hass/index.js";
+import { HassBridge, HassExternalBridge, HassWebAppGateway } from "../../jeejio-bubble/devices/hass/index.js";
 import { BubbleBot, InlineKeyboard } from "../../jeejio-bubble/sdk/BubbleSDK.js";
 import config from "./config.js";
 import { HAIconResolver } from "./ha-icon-resolver.js";
+import { EXTERNAL_GATEWAY_PREFIX, withBridgeMode } from "../webapp/src/gatewayMode.js";
 
 const appRoot = fileURLToPath(new URL("..", import.meta.url));
 const mpsRoot = join(appRoot, "..");
@@ -14,6 +16,7 @@ const mdiRoot = join(appRoot, "node_modules", "@mdi", "svg", "svg");
 const port = Number(process.env.HA_DASHBOARD_PORT || config.webapp?.port || 8791);
 const host = process.env.HA_DASHBOARD_HOST || config.webapp?.host;
 const webAppUrl = config.webapp?.url || `http://${host}:${port}/ha-dashboard/webapp/dist/index.html`;
+const externalWebAppUrl = withBridgeMode(webAppUrl, "external");
 const allowedUsers = new Set((config.webapp?.allowedUsers || []).map(String));
 
 if (!host && !config.webapp?.url) throw new Error("Configure webapp.host or webapp.url in bot/config.js");
@@ -23,6 +26,12 @@ const hass = new HassBridge({
   baseUrl: process.env.HASS_BASE_URL || config.hass?.baseUrl,
   token: process.env.HASS_TOKEN || config.hass?.token,
   debug: process.env.HASS_DEBUG === "1" || Boolean(config.hass?.debug),
+  WebSocket: WebSocketImpl,
+});
+const hassExtern = new HassExternalBridge({
+  baseUrl: process.env.HASS_EXTERN_BASE_URL || config.hassExtern?.baseUrl,
+  token: process.env.HASS_EXTERN_TOKEN || config.hassExtern?.token,
+  debug: process.env.HASS_EXTERN_DEBUG === "1" || Boolean(config.hassExtern?.debug),
   WebSocket: WebSocketImpl,
 });
 const bot = new BubbleBot(process.env.BUBBLE_BOT_TOKEN || config.bubble?.token, {
@@ -37,13 +46,27 @@ const gateway = new HassWebAppGateway({
   allowControl: config.webapp?.allowControl !== false,
   authorize: ({ ctx }) => isAllowedUser(ctx.from),
 });
+const externalGateway = new HassWebAppGateway({
+  bridge: hassExtern,
+  bot,
+  prefix: EXTERNAL_GATEWAY_PREFIX,
+  allowControl: config.webapp?.allowControl !== false,
+  authorize: ({ ctx }) => isAllowedUser(ctx.from),
+});
 const iconResolver = new HAIconResolver(hass);
+const externalIconResolver = new HAIconResolver(hassExtern);
+const bridgeStartupErrors = new Map();
 
 bot.on("error", (ctx) => console.error("[ha-dashboard]", ctx.error));
 bot.on("message", async (ctx) => {
   const command = extractCommand(ctx.message?.content || ctx.message?.text);
   if (command === "/ha" || command === "/dashboard") {
-    await ctx.sendKeyboard("打开 Home Assistant 家庭面板", new InlineKeyboard().url("打开家庭面板", webAppUrl));
+    await ctx.sendKeyboard(
+      "打开 Home Assistant 家庭面板",
+      new InlineKeyboard()
+        .url("局域网面板", webAppUrl)
+        .url("外网面板", externalWebAppUrl)
+    );
     return;
   }
   if (command === "/ha_status") {
@@ -55,47 +78,20 @@ bot.on("message", async (ctx) => {
 
 let server;
 try {
-  await hass.start();
   gateway.start();
-  gateway.register("icons.resolve", async (ctx) => {
-    gateway.touchSession(ctx);
-    const entityIds = ctx.webAppData?.payload?.entityIds;
-    if (!Array.isArray(entityIds) || entityIds.length > 250) throw requestError(400, "entityIds must be an array of at most 250 items");
-    return iconResolver.resolveMany(entityIds);
-  });
-  gateway.register("history.get", async (ctx) => {
-    gateway.touchSession(ctx);
-    const payload = ctx.webAppData?.payload || {};
-    const entityId = String(payload.entityId || "");
-    if (!hass.entities.get(entityId)) throw requestError(404, "Unknown entity");
-    const hours = Math.min(168, Math.max(1, Number(payload.hours) || 24));
-    const end = new Date();
-    const start = new Date(end.getTime() - hours * 60 * 60 * 1000);
-    const history = await hass.client.request("history/history_during_period", {
-      start_time: start.toISOString(),
-      end_time: end.toISOString(),
-      entity_ids: [entityId],
-      minimal_response: false,
-      no_attributes: true,
-    });
-    return { entityId, start: start.toISOString(), end: end.toISOString(), states: history?.[entityId] || [] };
-  });
-  gateway.register("statistics.get", async (ctx) => {
-    gateway.touchSession(ctx);
-    const { entityId, start, end } = historyWindow(ctx.webAppData?.payload, hass);
-    const statistics = await hass.client.request("recorder/statistics_during_period", {
-      start_time: start.toISOString(), end_time: end.toISOString(), statistic_ids: [entityId], period: "hour",
-    });
-    return { entityId, statistics: statistics?.[entityId] || [] };
-  });
-  gateway.register("logbook.get", async (ctx) => {
-    gateway.touchSession(ctx);
-    const { entityId, start, end } = historyWindow(ctx.webAppData?.payload, hass);
-    const events = await hass.client.request("logbook/get_events", {
-      start_time: start.toISOString(), end_time: end.toISOString(), entity_ids: [entityId],
-    });
-    return { entityId, events: Array.isArray(events) ? events : [] };
-  });
+  externalGateway.start();
+  registerDashboardGateway(gateway, hass, iconResolver);
+  registerDashboardGateway(externalGateway, hassExtern, externalIconResolver);
+  const bridgeResults = await Promise.allSettled([
+    startBridge("lan", hass),
+    startBridge("external", hassExtern),
+  ]);
+  if (bridgeResults.every((result) => result.status === "rejected")) {
+    throw new AggregateError(
+      bridgeResults.map((result) => result.reason),
+      "Unable to connect either the LAN or external Home Assistant bridge"
+    );
+  }
   server = await serveStatic();
   await bot.setCommands([
     { command: "ha", description: "打开 Home Assistant 家庭面板" },
@@ -104,9 +100,11 @@ try {
   await bot.start({ device: false });
   console.log("[ha-dashboard] running", summary());
   console.log(`[ha-dashboard] ${webAppUrl}`);
+  console.log(`[ha-dashboard] external ${externalWebAppUrl}`);
 } catch (error) {
   gateway.stop();
-  await hass.stop();
+  externalGateway.stop();
+  await Promise.allSettled([hass.stop(), hassExtern.stop()]);
   throw error;
 }
 
@@ -115,9 +113,10 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, async () => {
     if (stopping) return;
     stopping = true;
-    bot.stop();
+    await bot.stop();
     gateway.stop();
-    await hass.stop();
+    externalGateway.stop();
+    await Promise.allSettled([hass.stop(), hassExtern.stop()]);
     await new Promise((resolve) => server?.close(resolve));
   });
 }
@@ -128,20 +127,51 @@ function isAllowedUser(from) {
   return identities.some((value) => value != null && allowedUsers.has(String(value)));
 }
 
+function dashboardEntity(bridge, entityId) {
+  const entity = bridge.entities.get(entityId);
+  if (!entity) throw requestError(404, "Unknown entity");
+  return entity;
+}
+
 function extractCommand(value) {
   return String(value || "").match(/\/[\w-]+(?:@[\w-]+)?/)?.[0].split("@")[0] || "";
 }
 
 function summary() {
   return {
-    connected: hass.client.connected,
-    home: hass.config?.location_name,
-    entities: hass.entities.list().length,
-    devices: hass.registries.devices.size,
-    areas: hass.registries.areas.size,
-    floors: hass.registries.floors.size,
-    labels: hass.registries.labels.size,
+    lan: bridgeSummary(hass),
+    external: bridgeSummary(hassExtern),
   };
+}
+
+function bridgeSummary(bridge) {
+  const name = bridge === hassExtern ? "external" : "lan";
+  return {
+    connected: bridge.client.connected,
+    startupError: bridgeStartupErrors.get(name)?.message,
+    home: bridge.config?.location_name,
+    entities: bridge.entities.list().length,
+    devices: bridge.registries.devices.size,
+    areas: bridge.registries.areas.size,
+    floors: bridge.registries.floors.size,
+    labels: bridge.registries.labels.size,
+  };
+}
+
+async function startBridge(name, bridge) {
+  try {
+    await bridge.start();
+    bridgeStartupErrors.delete(name);
+    console.log(`[ha-dashboard] ${name} Home Assistant bridge connected`);
+    return bridge;
+  } catch (error) {
+    bridgeStartupErrors.set(name, error);
+    console.warn(
+      `[ha-dashboard] ${name} Home Assistant bridge unavailable; continuing with the other bridge:`,
+      error.message
+    );
+    throw error;
+  }
 }
 
 async function resolveWebSocket() {
@@ -193,12 +223,91 @@ function requestError(code, message) {
   return error;
 }
 
+function registerDashboardGateway(targetGateway, bridge, resolver) {
+  targetGateway.register("icons.resolve", async (ctx) => {
+    targetGateway.touchSession(ctx);
+    const entityIds = ctx.webAppData?.payload?.entityIds;
+    if (!Array.isArray(entityIds) || entityIds.length > 250) {
+      throw requestError(400, "entityIds must be an array of at most 250 items");
+    }
+    return resolver.resolveMany(entityIds);
+  });
+
+  targetGateway.register("image.get", async (ctx) => {
+    targetGateway.touchSession(ctx);
+    const entityId = String(ctx.webAppData?.payload?.entityId || "");
+    const entity = dashboardEntity(bridge, entityId);
+    if (!entity || entity.domain !== "image") throw requestError(404, "Unknown image entity");
+    const entityPicture = entity.attributes?.entity_picture;
+    const image = await bridge.client.entityImage(entityPicture);
+    if (!String(image.contentType).toLowerCase().startsWith("image/")) throw requestError(502, "Home Assistant returned a non-image response");
+    if (image.content.length > 5 * 1024 * 1024) throw requestError(413, "Image exceeds the 5 MB dashboard limit");
+    return { entityId, contentType: image.contentType, data: Buffer.from(image.content).toString("base64"), updatedAt: entity.state };
+  });
+
+  targetGateway.register("camera.snapshot.get", async (ctx) => {
+    targetGateway.touchSession(ctx);
+    const payload = ctx.webAppData?.payload || {};
+    const entityId = String(payload.entityId || "");
+    const entity = dashboardEntity(bridge, entityId);
+    if (!entity || entity.domain !== "camera") throw requestError(404, "Unknown camera entity");
+    const boundedDimension = (value, fallback, maximum) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? Math.min(maximum, Math.max(1, Math.round(parsed))) : fallback;
+    };
+    const image = await bridge.client.cameraImage(entityId, {
+      width: boundedDimension(payload.width, 1280, 1920),
+      height: boundedDimension(payload.height, 720, 1080),
+      timeoutMillis: 10000,
+    });
+    if (!String(image.contentType).toLowerCase().startsWith("image/")) throw requestError(502, "Home Assistant returned a non-image response");
+    if (image.content.length > 5 * 1024 * 1024) throw requestError(413, "Camera snapshot exceeds the 5 MB dashboard limit");
+    return { entityId, contentType: image.contentType, data: Buffer.from(image.content).toString("base64"), updatedAt: new Date().toISOString() };
+  });
+
+  targetGateway.register("history.get", async (ctx) => {
+    targetGateway.touchSession(ctx);
+    const payload = ctx.webAppData?.payload || {};
+    const entityId = String(payload.entityId || "");
+    dashboardEntity(bridge, entityId);
+    const hours = Math.min(168, Math.max(1, Number(payload.hours) || 24));
+    const end = new Date();
+    const start = new Date(end.getTime() - hours * 60 * 60 * 1000);
+    const history = await bridge.client.request("history/history_during_period", {
+      start_time: start.toISOString(),
+      end_time: end.toISOString(),
+      entity_ids: [entityId],
+      minimal_response: false,
+      no_attributes: true,
+    });
+    return { entityId, start: start.toISOString(), end: end.toISOString(), states: history?.[entityId] || [] };
+  });
+
+  targetGateway.register("statistics.get", async (ctx) => {
+    targetGateway.touchSession(ctx);
+    const { entityId, start, end, hours } = historyWindow(ctx.webAppData?.payload, bridge);
+    const statistics = await bridge.client.request("recorder/statistics_during_period", {
+      start_time: start.toISOString(), end_time: end.toISOString(), statistic_ids: [entityId], period: hours <= 24 ? "5minute" : "hour",
+    });
+    return { entityId, statistics: statistics?.[entityId] || [] };
+  });
+
+  targetGateway.register("logbook.get", async (ctx) => {
+    targetGateway.touchSession(ctx);
+    const { entityId, start, end } = historyWindow(ctx.webAppData?.payload, bridge);
+    const events = await bridge.client.request("logbook/get_events", {
+      start_time: start.toISOString(), end_time: end.toISOString(), entity_ids: [entityId],
+    });
+    return { entityId, events: Array.isArray(events) ? events : [] };
+  });
+}
+
 function historyWindow(payload = {}, bridge) {
   const entityId = String(payload.entityId || "");
-  if (!bridge.entities.get(entityId)) throw requestError(404, "Unknown entity");
+  dashboardEntity(bridge, entityId);
   const hours = Math.min(168, Math.max(1, Number(payload.hours) || 24));
   const end = new Date();
-  return { entityId, end, start: new Date(end.getTime() - hours * 60 * 60 * 1000) };
+  return { entityId, end, hours, start: new Date(end.getTime() - hours * 60 * 60 * 1000) };
 }
 
 function send(response, status, body) {
