@@ -56,3 +56,37 @@ npm test
 ```
 
 测试不需要正在运行的 Home Assistant。
+
+## PixelMug switch demo
+
+Set the published application identifier and version in `bot/config.js`:
+
+```js
+mpsID: "YOUR_PUBLISHED_MPS_ID",
+mpsVersion: "0.1.0",
+```
+
+`MPS_ID` and `MPS_VERSION` environment variables override these values. The bot
+adds both values to its dashboard URLs. When the WebApp opens, its landing page
+finds the PixelMugS1 bound to the Bubble chat and runs `talMpyExecOneScript` to
+install or open that exact application version. The WebApp device transport is
+used directly; no separate pairing workflow is presented.
+
+The switch and lock card `PM` toggles subscribe the bound PixelMugS1 to those
+entities. Switches display `ON`/`OFF`; locks display native HA states such as
+`LOCKED`, `UNLOCKED`, `LOCKING`, `UNLOCKING`, and `JAMMED`. Send
+`/bindDevice` to the bot first when the chat does not yet have a mug binding.
+Subscriptions are persisted by the bot under `bot/.data/` and are scoped by
+Bubble chat, HA connection (`lan` or `external`), physical mug, and entity ID.
+
+Install and run the MicroPython app in `mpy/` on the mug. It uses the compact
+`HAD1` protocol over `talMpyPushMessage` and `mpyVmEvent`:
+
+- `SUB` / `REMOVE` synchronize the locally persisted entity list.
+- `GET` lets the mug request the current state for the entity being displayed.
+- `STATE` displays the entity ID and `ON`/`OFF` in the normal carousel.
+- `EVENT` displays the entity ID and `event: OFF->ON` (or the reverse) for five seconds.
+
+Long text scrolls horizontally because the display is only 32x16 pixels. The
+mug requests a full subscription sync periodically, so restarting either side
+does not require toggling every card again.

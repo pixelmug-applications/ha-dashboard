@@ -95,6 +95,8 @@ messages["zh-CN"].sensor = { history: "历史", showMore: "显示更多", fiveMi
 messages["en-US"].sensor = { history: "History", showMore: "Show more", fiveMinuteAggregated: "5-minute aggregated", hourlyAggregated: "Hourly aggregated", min: "min", mean: "mean", max: "max", change: "change", sum: "sum", value: "value", activity: "Activity", noActivity: "No activity found.", runningSeconds: "Running for {count} seconds", runningMinutes: "Running for {count} minutes", runningHours: "Running for {count} hours", runningDays: "Running for {count} days" };
 messages["zh-CN"].zone = { peopleInZone: "区域内人数" };
 messages["en-US"].zone = { peopleInZone: "People in zone" };
+messages["zh-CN"].pixelMug = { show: "在 PixelMug 上显示", hide: "停止在 PixelMug 上显示" };
+messages["en-US"].pixelMug = { show: "Show on PixelMug", hide: "Stop showing on PixelMug" };
 
 export function detectLocale() {
   return globalThis.JeeWeb?.Language === "zh-CN" ? "zh-CN" : "en-US";

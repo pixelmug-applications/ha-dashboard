@@ -5,8 +5,8 @@ import { groupGlyph } from "../presentation.js";
 import MdiIcon from "../ha-ui/MdiIcon.vue";
 import EntityCard from "./EntityCard.vue";
 
-const props = defineProps({ group: { type: Object, required: true }, snapshot: { type: Object, required: true }, loadCameraSnapshot: { type: Function, required: true }, forceExpanded: Boolean, areaCard: Boolean, deviceLayout: Boolean });
-defineEmits(["open", "call"]);
+const props = defineProps({ group: { type: Object, required: true }, snapshot: { type: Object, required: true }, loadCameraSnapshot: { type: Function, required: true }, pixelMugEntityIds: { type: Set, required: true }, pixelMugBusyEntityIds: { type: Set, required: true }, forceExpanded: Boolean, areaCard: Boolean, deviceLayout: Boolean });
+defineEmits(["open", "call", "pixelmug"]);
 const { t } = useI18n();
 const groupName = computed(() => props.group.id === "__helpers__" ? t("view.helpers") : props.group.name);
 const expanded = ref(props.forceExpanded);
@@ -26,7 +26,7 @@ watch(() => props.forceExpanded, (value) => { if (value) expanded.value = true; 
       <span class="chevron">›</span>
     </button>
     <div v-if="expanded" class="entity-grid">
-      <EntityCard v-for="entity in group.entities" :key="entity.entityId" :entity="entity" :snapshot="snapshot" :load-camera-snapshot="loadCameraSnapshot" @open="$emit('open', $event)" @call="(...args) => $emit('call', ...args)" />
+      <EntityCard v-for="entity in group.entities" :key="entity.entityId" :entity="entity" :snapshot="snapshot" :load-camera-snapshot="loadCameraSnapshot" :pixel-mug-selected="pixelMugEntityIds.has(entity.entityId)" :pixel-mug-busy="pixelMugBusyEntityIds.has(entity.entityId)" @open="$emit('open', $event)" @call="(...args) => $emit('call', ...args)" @pixelmug="(...args) => $emit('pixelmug', ...args)" />
       <p v-if="group.entities.length === 0" class="no-entities">{{ t('browse.noEntities') }}</p>
     </div>
   </section>

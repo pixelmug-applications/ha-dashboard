@@ -13,3 +13,12 @@ export function withBridgeMode(value, mode) {
   else url.searchParams.delete("bridge");
   return url.toString();
 }
+
+export function withMpsLaunch(value, mps = {}) {
+  const url = new URL(value);
+  const id = String(mps.id || "").trim();
+  const version = String(mps.version || "").trim();
+  if (id) url.searchParams.set("mps_id", id);
+  if (version) url.searchParams.set("mps_version", version);
+  return url.toString();
+}

@@ -5,9 +5,11 @@ import { gatewayPrefixFromSearch } from "./gatewayMode.js";
 import { BubbleWebApp } from "../../../jeejio-bubble/sdk/WebApp.js";
 import { VIEWS, availableAction, buildAreaSections, buildGroups } from "../model.js";
 import EntityDetail from "./components/EntityDetail.vue";
+import InstallLanding from "./components/InstallLanding.vue";
 import RegistryGroup from "./components/RegistryGroup.vue";
 import MdiIcon from "./ha-ui/MdiIcon.vue";
 import { extractTodoItems } from "./ha-ui/todoPresentation.js";
+import { installPixelMugApp, mpsConfigFromLocation } from "./pixelMugLaunch.js";
 
 const { t } = useI18n();
 const SUPPORTED_CONTRACT_VERSION = 1;
@@ -21,6 +23,13 @@ const connection = ref("pending");
 const busy = ref(false);
 const message = reactive({ text: "", error: false });
 const error = ref("");
+const pixelMugEntityIds = ref(new Set());
+const pixelMugBusyEntityIds = ref(new Set());
+const dashboardEntered = ref(false);
+const installPhase = ref("idle");
+const installError = ref("");
+const installDeviceName = ref("");
+const mpsConfig = mpsConfigFromLocation();
 let webapp;
 const iconRefreshTimers = new Map();
 
@@ -35,18 +44,46 @@ const connectionText = computed(() => t(`connection.${connection.value}`));
 
 onMounted(async () => {
   try {
-    webapp = new BubbleWebApp();
+    webapp = new BubbleWebApp({ ble: false });
+    await preparePixelMug();
+  } catch (cause) {
+    installPhase.value = "failed";
+    installError.value = cause.message;
+  }
+});
+
+async function preparePixelMug() {
+  installError.value = "";
+  try {
+    await installPixelMugApp(webapp, mpsConfig, (phase, device) => {
+      installPhase.value = phase;
+      if (device) installDeviceName.value = device.name || "PixelMugS1";
+    });
+  } catch (cause) {
+    installPhase.value = "failed";
+    installError.value = cause.message;
+  }
+}
+
+async function enterDashboard() {
+  if (installPhase.value !== "ready") return;
+  dashboardEntered.value = true;
+  try {
     bindBridgeEvents();
     connection.value = "syncing";
-    const response = await webapp.request(gatewayType("bootstrap"));
+    const [response, pixelMugResponse] = await Promise.all([
+      webapp.request(gatewayType("bootstrap")),
+      webapp.request(gatewayType("pixelmug.list")),
+    ]);
     replaceSnapshot(response.result);
+    pixelMugEntityIds.value = new Set(pixelMugResponse.result?.entityIds || []);
     connection.value = response.result.connected === false ? "offline" : "online";
     loadIcons(snapshot.entities);
   } catch (cause) {
     connection.value = "failed";
     error.value = cause.message;
   }
-});
+}
 
 function bindBridgeEvents() {
   webapp.on(gatewayType("stateChanged"), ({ payload }) => {
@@ -165,9 +202,25 @@ async function performEntityCall(entity, method, params = {}) {
   } finally { busy.value = false; }
 }
 function callEntity(entity, method, params = {}) { performEntityCall(entity, method, params).catch(() => {}); }
+async function togglePixelMug(entity, enabled) {
+  if (pixelMugBusyEntityIds.value.has(entity.entityId)) return;
+  pixelMugBusyEntityIds.value = new Set([...pixelMugBusyEntityIds.value, entity.entityId]);
+  try {
+    const response = await webapp.request(gatewayType("pixelmug.set"), { entityId: entity.entityId, enabled });
+    pixelMugEntityIds.value = new Set(response.result?.entityIds || []);
+  } catch (cause) {
+    globalThis.alert?.(cause.message);
+  } finally {
+    const next = new Set(pixelMugBusyEntityIds.value);
+    next.delete(entity.entityId);
+    pixelMugBusyEntityIds.value = next;
+  }
+}
 </script>
 
 <template>
+  <InstallLanding v-if="!dashboardEntered" :phase="installPhase" :error="installError" :config="mpsConfig" :device-name="installDeviceName" @install="preparePixelMug" @enter="enterDashboard" />
+  <template v-else>
   <header class="app-header">
     <div><p class="eyebrow">{{ t('app.eyebrow') }}</p><h1>{{ snapshot.config?.location_name || t('app.fallbackHome') }}</h1></div>
     <button class="connection" :class="connection" type="button" disabled><i></i><span>{{ connectionText }}</span></button>
@@ -186,14 +239,15 @@ function callEntity(entity, method, params = {}) { performEntityCall(entity, met
       <section v-for="section in areaSections" :key="section.id" class="area-floor-section">
         <h2 class="area-floor-heading"><MdiIcon :icon="section.icon || 'mdi:home-outline'" :size="15" />{{ section.name }}</h2>
         <div class="area-floor-grid">
-          <RegistryGroup v-for="area in section.areas" :key="area.id" :group="area" :snapshot="snapshot" :load-camera-snapshot="loadCameraSnapshot" :force-expanded="Boolean(query.trim())" area-card @open="openEntity" @call="callEntity" />
+          <RegistryGroup v-for="area in section.areas" :key="area.id" :group="area" :snapshot="snapshot" :load-camera-snapshot="loadCameraSnapshot" :pixel-mug-entity-ids="pixelMugEntityIds" :pixel-mug-busy-entity-ids="pixelMugBusyEntityIds" :force-expanded="Boolean(query.trim())" area-card @open="openEntity" @call="callEntity" @pixelmug="togglePixelMug" />
         </div>
       </section>
     </section>
     <section v-else-if="groups.length" class="groups" aria-live="polite">
-      <RegistryGroup v-for="group in groups" :key="`${activeView}:${group.id}`" :group="group" :snapshot="snapshot" :load-camera-snapshot="loadCameraSnapshot" :force-expanded="Boolean(query.trim())" :device-layout="activeView === 'device'" @open="openEntity" @call="callEntity" />
+      <RegistryGroup v-for="group in groups" :key="`${activeView}:${group.id}`" :group="group" :snapshot="snapshot" :load-camera-snapshot="loadCameraSnapshot" :pixel-mug-entity-ids="pixelMugEntityIds" :pixel-mug-busy-entity-ids="pixelMugBusyEntityIds" :force-expanded="Boolean(query.trim())" :device-layout="activeView === 'device'" @open="openEntity" @call="callEntity" @pixelmug="togglePixelMug" />
     </section>
     <section v-else class="empty"><div>⌂</div><h2>{{ t('browse.emptyTitle') }}</h2><p>{{ t('browse.emptyBody') }}</p></section>
   </main>
   <EntityDetail v-if="activeEntity" :entity="activeEntity" :snapshot="snapshot" :busy="busy" :message="message" :load-history="loadHistory" :load-forecast="loadForecast" :load-image="loadImage" :load-camera-snapshot="loadCameraSnapshot" :load-todo-items="loadTodoItems" :call-entity-action="performEntityCall" @close="activeEntityId = undefined" @call="callEntity" />
+  </template>
 </template>

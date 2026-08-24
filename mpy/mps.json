@@ -1,0 +1,14 @@
+{
+  "name": "ha-state-board",
+  "version": "1.0.1",
+  "description": "Demo Home Assistant switch state and event display for PixelMugS1.",
+  "author": "PixelMug",
+  "category": "Tool",
+  "dependencies": [
+    {
+      "name": "micropyxel",
+      "version": ">=1.0.0"
+    }
+  ],
+  "date": "2026-08-20"
+}

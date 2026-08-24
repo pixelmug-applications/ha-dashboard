@@ -5,17 +5,26 @@ import { createServer } from "node:http";
 import { extname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HassBridge, HassExternalBridge, HassWebAppGateway } from "../../jeejio-bubble/devices/hass/index.js";
+import PixelMugS1 from "../../jeejio-bubble/devices/ext/PixelMugS1_1.0.ext.js";
 import { BubbleBot, InlineKeyboard } from "../../jeejio-bubble/sdk/BubbleSDK.js";
 import config from "./config.js";
 import { HAIconResolver } from "./ha-icon-resolver.js";
-import { EXTERNAL_GATEWAY_PREFIX, withBridgeMode } from "../webapp/src/gatewayMode.js";
+import { PixelMugStateChannel } from "./pixelmug-state-channel.js";
+import { EXTERNAL_GATEWAY_PREFIX, withBridgeMode, withMpsLaunch } from "../webapp/src/gatewayMode.js";
 
 const appRoot = fileURLToPath(new URL("..", import.meta.url));
 const mpsRoot = join(appRoot, "..");
 const mdiRoot = join(appRoot, "node_modules", "@mdi", "svg", "svg");
 const port = Number(process.env.HA_DASHBOARD_PORT || config.webapp?.port || 8791);
 const host = process.env.HA_DASHBOARD_HOST || config.webapp?.host;
-const webAppUrl = config.webapp?.url || `http://${host}:${port}/ha-dashboard/webapp/dist/index.html`;
+const mpsLaunch = {
+  id: process.env.MPS_ID || config.mpsID,
+  version: process.env.MPS_VERSION || config.mpsVersion,
+};
+const webAppUrl = withMpsLaunch(
+  config.webapp?.url || `http://${host}:${port}/ha-dashboard/webapp/dist/index.html`,
+  mpsLaunch
+);
 const externalWebAppUrl = withBridgeMode(webAppUrl, "external");
 const allowedUsers = new Set((config.webapp?.allowedUsers || []).map(String));
 
@@ -37,9 +46,11 @@ const hassExtern = new HassExternalBridge({
 const bot = new BubbleBot(process.env.BUBBLE_BOT_TOKEN || config.bubble?.token, {
   apiBaseUrl: config.bubble?.apiBaseUrl,
   debug: process.env.BUBBLE_DEBUG === "1",
-  observeWebAppDeviceCalls: false,
-  webAppDeviceAccess: "none",
+  observeWebAppDeviceCalls: true,
+  webAppDeviceAccess: "any",
 });
+const pixelMug = new PixelMugS1();
+bot.registerDevices([pixelMug]);
 const gateway = new HassWebAppGateway({
   bridge: hass,
   bot,
@@ -56,10 +67,53 @@ const externalGateway = new HassWebAppGateway({
 const iconResolver = new HAIconResolver(hass);
 const externalIconResolver = new HAIconResolver(hassExtern);
 const bridgeStartupErrors = new Map();
+const pixelMugChannel = await new PixelMugStateChannel({
+  bot,
+  device: pixelMug,
+  bridges: { lan: hass, external: hassExtern },
+  storagePath: join(appRoot, "bot", ".data", "pixelmug-subscriptions.json"),
+}).load();
+const pixelMugBridgeUnsubscribers = [
+  hass.on("ha.state_changed", (event) => pixelMugChannel.handleStateChanged("lan", event)),
+  hassExtern.on("ha.state_changed", (event) => pixelMugChannel.handleStateChanged("external", event)),
+];
 
 bot.on("error", (ctx) => console.error("[ha-dashboard]", ctx.error));
+bot.on("device_call:error", (ctx) => {
+  console.error("[ha-dashboard] PixelMug async RPC failed", {
+    traceId: ctx.deviceCall?.traceId,
+    chatId: ctx.deviceCall?.chat?.id,
+    slot: ctx.deviceCall?.slot,
+    method: ctx.deviceCall?.rpc?.method,
+    code: ctx.deviceCall?.code ?? ctx.deviceCall?.error?.code,
+    message: ctx.deviceCall?.error?.message || ctx.error?.message,
+  });
+});
+bot.on("device_call:timeout", (ctx) => {
+  console.warn("[ha-dashboard] PixelMug async RPC timed out", {
+    traceId: ctx.deviceCall?.traceId,
+    chatId: ctx.deviceCall?.chat?.id,
+    slot: ctx.deviceCall?.slot,
+    method: ctx.deviceCall?.rpc?.method,
+    timeoutMillis: ctx.deviceCall?.timeoutMillis,
+  });
+});
+bot.on("device_notify", async (ctx) => {
+  try {
+    await pixelMugChannel.handleDeviceNotify(ctx);
+  } catch (error) {
+    console.error("[ha-dashboard] PixelMug device notification failed", error);
+  }
+});
 bot.on("message", async (ctx) => {
   const command = extractCommand(ctx.message?.content || ctx.message?.text);
+  if (command.toLowerCase() === "/binddevice") {
+    await ctx.sendBindDevice({
+      content: "Bind PixelMugS1 before selecting dashboard entities for the mug.",
+      actionButtonTitle: "Bind PixelMugS1",
+    });
+    return;
+  }
   if (command === "/ha" || command === "/dashboard") {
     await ctx.sendKeyboard(
       "打开 Home Assistant 家庭面板",
@@ -80,8 +134,8 @@ let server;
 try {
   gateway.start();
   externalGateway.start();
-  registerDashboardGateway(gateway, hass, iconResolver);
-  registerDashboardGateway(externalGateway, hassExtern, externalIconResolver);
+  registerDashboardGateway(gateway, hass, iconResolver, "lan");
+  registerDashboardGateway(externalGateway, hassExtern, externalIconResolver, "external");
   const bridgeResults = await Promise.allSettled([
     startBridge("lan", hass),
     startBridge("external", hassExtern),
@@ -94,10 +148,11 @@ try {
   }
   server = await serveStatic();
   await bot.setCommands([
+    { command: "bindDevice", description: "Bind PixelMugS1" },
     { command: "ha", description: "打开 Home Assistant 家庭面板" },
     { command: "ha_status", description: "查看 Home Assistant 连接状态" },
   ]);
-  await bot.start({ device: false });
+  await bot.start({ device: true });
   console.log("[ha-dashboard] running", summary());
   console.log(`[ha-dashboard] ${webAppUrl}`);
   console.log(`[ha-dashboard] external ${externalWebAppUrl}`);
@@ -114,6 +169,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
     if (stopping) return;
     stopping = true;
     await bot.stop();
+    for (const unsubscribe of pixelMugBridgeUnsubscribers.splice(0)) unsubscribe();
     gateway.stop();
     externalGateway.stop();
     await Promise.allSettled([hass.stop(), hassExtern.stop()]);
@@ -223,7 +279,8 @@ function requestError(code, message) {
   return error;
 }
 
-function registerDashboardGateway(targetGateway, bridge, resolver) {
+function registerDashboardGateway(targetGateway, bridge, resolver, source) {
+  pixelMugChannel.registerGateway(targetGateway, source);
   targetGateway.register("icons.resolve", async (ctx) => {
     targetGateway.touchSession(ctx);
     const entityIds = ctx.webAppData?.payload?.entityIds;

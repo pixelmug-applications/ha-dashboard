@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { VIEWS, availableAction, buildAreaSections, buildGroups, entityFeatures, entityPowerAction, isDashboardEntityVisible, quickActions, stateDisplay } from "../webapp/model.js";
-import { gatewayPrefixFromSearch, withBridgeMode } from "../webapp/src/gatewayMode.js";
+import { gatewayPrefixFromSearch, withBridgeMode, withMpsLaunch } from "../webapp/src/gatewayMode.js";
 
 const light = {
   entityId: "light.living_room",
@@ -150,4 +150,11 @@ test("dashboard URL selects an isolated external gateway namespace", () => {
   assert.equal(externalUrl, "https://dashboard.example/app?theme=dark&bridge=external");
   assert.equal(gatewayPrefixFromSearch(new URL(externalUrl).search), "ha.external");
   assert.equal(gatewayPrefixFromSearch(""), "ha");
+});
+
+test("dashboard URL carries the configured MPS application identity", () => {
+  const url = new URL(withMpsLaunch("https://dashboard.example/app?bridge=external", { id: "ha-board", version: "1.2.3" }));
+  assert.equal(url.searchParams.get("bridge"), "external");
+  assert.equal(url.searchParams.get("mps_id"), "ha-board");
+  assert.equal(url.searchParams.get("mps_version"), "1.2.3");
 });
