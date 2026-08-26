@@ -63,7 +63,7 @@ Set the published application identifier and version in `bot/config.js`:
 
 ```js
 mpsID: "YOUR_PUBLISHED_MPS_ID",
-mpsVersion: "0.1.0",
+mpsVersion: "1.1.0",
 ```
 
 `MPS_ID` and `MPS_VERSION` environment variables override these values. The bot
@@ -72,21 +72,26 @@ finds the PixelMugS1 bound to the Bubble chat and runs `talMpyExecOneScript` to
 install or open that exact application version. The WebApp device transport is
 used directly; no separate pairing workflow is presented.
 
-The switch and lock card `PM` toggles subscribe the bound PixelMugS1 to those
-entities. Switches display `ON`/`OFF`; locks display native HA states such as
-`LOCKED`, `UNLOCKED`, `LOCKING`, `UNLOCKING`, and `JAMMED`. Send
-`/bindDevice` to the bot first when the chat does not yet have a mug binding.
-Subscriptions are persisted by the bot under `bot/.data/` and are scoped by
-Bubble chat, HA connection (`lan` or `external`), physical mug, and entity ID.
+Lock configuration lives in the entity detail panel's `PixelMug` tab. The
+carousel switch gates the display name and notification switch; notification
+sound is only available when notifications are enabled. `Sync to PixelMug`
+sends the complete setting to the running MPY app over BLE and then persists
+the matching bot subscription. Send `/bindDevice` first when the chat has no
+mug binding. Records are scoped by Bubble chat, HA connection (`lan` or
+`external`), physical mug, and entity ID.
 
 Install and run the MicroPython app in `mpy/` on the mug. It uses the compact
 `HAD1` protocol over `talMpyPushMessage` and `mpyVmEvent`:
 
 - `SUB` / `REMOVE` synchronize the locally persisted entity list.
 - `GET` lets the mug request the current state for the entity being displayed.
-- `STATE` displays the entity ID and `ON`/`OFF` in the normal carousel.
-- `EVENT` displays the entity ID and `event: OFF->ON` (or the reverse) for five seconds.
+- `STATE` refreshes the domain-specific carousel renderer.
+- `EVENT` opens a 30-second reminder when that entity has notifications enabled.
 
-Long text scrolls horizontally because the display is only 32x16 pixels. The
-mug requests a full subscription sync periodically, so restarting either side
-does not require toggling every card again.
+The BLE app protocol is `HaDashboard` version `1.1.0`; its
+`haDashboardSetEntity` command persists `source`, `entityId`, `domain`,
+`displayName`, `enabled`, `notificationsEnabled`, and `soundEnabled`.
+The MPY main loop dispatches carousel drawing to `draw_<domain>_card`; the
+first renderer is `draw_lock_card`, using the two sprites in
+`assets/icons.png`. Reminder cards scroll `From: <display name>`, can be
+dismissed by touch, and focus the affected entity immediately afterward.

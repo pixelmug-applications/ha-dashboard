@@ -7,9 +7,11 @@ import { VIEWS, availableAction, buildAreaSections, buildGroups } from "../model
 import EntityDetail from "./components/EntityDetail.vue";
 import InstallLanding from "./components/InstallLanding.vue";
 import RegistryGroup from "./components/RegistryGroup.vue";
+import EntityCard from "./components/EntityCard.vue";
 import MdiIcon from "./ha-ui/MdiIcon.vue";
 import { extractTodoItems } from "./ha-ui/todoPresentation.js";
 import { installPixelMugApp, mpsConfigFromLocation } from "./pixelMugLaunch.js";
+import { PixelMugConfigClient, pixelMugSettingFromDevice } from "./pixelMugConfig.js";
 
 const { t } = useI18n();
 const SUPPORTED_CONTRACT_VERSION = 1;
@@ -24,6 +26,7 @@ const busy = ref(false);
 const message = reactive({ text: "", error: false });
 const error = ref("");
 const pixelMugEntityIds = ref(new Set());
+const pixelMugSettings = ref(new Map());
 const pixelMugBusyEntityIds = ref(new Set());
 const dashboardEntered = ref(false);
 const installPhase = ref("idle");
@@ -31,20 +34,47 @@ const installError = ref("");
 const installDeviceName = ref("");
 const mpsConfig = mpsConfigFromLocation();
 let webapp;
+let pixelMugDevice;
+let pixelMugConfigClient;
 const iconRefreshTimers = new Map();
 
 const groups = computed(() => buildGroups(snapshot, activeView.value, query.value));
 const areaSections = computed(() => buildAreaSections(snapshot, query.value, t("browse.otherAreas")));
-const entityCount = computed(() => activeView.value === "area"
-  ? areaSections.value.reduce((sum, section) => sum + section.areas.reduce((areaSum, area) => areaSum + area.entities.length, 0), 0)
-  : groups.value.reduce((sum, group) => sum + group.entities.length, 0));
-const hasGroups = computed(() => activeView.value === "area" ? areaSections.value.some((section) => section.areas.length) : groups.value.length > 0);
+const pixelMugEntities = computed(() => {
+  const needle = query.value.trim().toLocaleLowerCase();
+  const entities = new Map(snapshot.entities.map((entity) => [entity.entityId, entity]));
+  return [...pixelMugSettings.value.values()]
+    .filter((setting) => setting.enabled !== false)
+    .map((setting) => entities.get(setting.entityId) || {
+      entityId: setting.entityId,
+      domain: setting.domain || String(setting.entityId).split(".", 1)[0],
+      name: setting.displayName || setting.entityId,
+      state: "unavailable",
+      available: false,
+      attributes: {},
+      capabilities: {},
+    })
+    .filter((entity) => {
+      const setting = pixelMugSettings.value.get(entity.entityId);
+      return !needle || `${entity.name || ""} ${entity.entityId} ${entity.state || ""} ${setting?.displayName || ""}`.toLocaleLowerCase().includes(needle);
+    })
+    .sort((left, right) => String(left.name || left.entityId).localeCompare(String(right.name || right.entityId), "zh-CN"));
+});
+const entityCount = computed(() => activeView.value === "pixelmug"
+  ? pixelMugEntities.value.length
+  : activeView.value === "area"
+    ? areaSections.value.reduce((sum, section) => sum + section.areas.reduce((areaSum, area) => areaSum + area.entities.length, 0), 0)
+    : groups.value.reduce((sum, group) => sum + group.entities.length, 0));
+const hasGroups = computed(() => activeView.value === "pixelmug"
+  ? pixelMugEntities.value.length > 0
+  : activeView.value === "area" ? areaSections.value.some((section) => section.areas.length) : groups.value.length > 0);
 const activeEntity = computed(() => snapshot.entities.find((entity) => entity.entityId === activeEntityId.value));
+const activePixelMugSetting = computed(() => activeEntity.value ? pixelMugSettings.value.get(activeEntity.value.entityId) : undefined);
 const connectionText = computed(() => t(`connection.${connection.value}`));
 
 onMounted(async () => {
   try {
-    webapp = new BubbleWebApp({ ble: false });
+    webapp = new BubbleWebApp();
     await preparePixelMug();
   } catch (cause) {
     installPhase.value = "failed";
@@ -55,10 +85,12 @@ onMounted(async () => {
 async function preparePixelMug() {
   installError.value = "";
   try {
-    await installPixelMugApp(webapp, mpsConfig, (phase, device) => {
+    const result = await installPixelMugApp(webapp, mpsConfig, (phase, device) => {
       installPhase.value = phase;
       if (device) installDeviceName.value = device.name || "PixelMugS1";
     });
+    pixelMugDevice = result.device;
+    pixelMugConfigClient = new PixelMugConfigClient(webapp, pixelMugDevice);
   } catch (cause) {
     installPhase.value = "failed";
     installError.value = cause.message;
@@ -77,6 +109,7 @@ async function enterDashboard() {
     ]);
     replaceSnapshot(response.result);
     pixelMugEntityIds.value = new Set(pixelMugResponse.result?.entityIds || []);
+    pixelMugSettings.value = new Map((pixelMugResponse.result?.settings || []).map((item) => [item.entityId, item]));
     connection.value = response.result.connected === false ? "offline" : "online";
     loadIcons(snapshot.entities);
   } catch (cause) {
@@ -207,7 +240,7 @@ async function togglePixelMug(entity, enabled) {
   pixelMugBusyEntityIds.value = new Set([...pixelMugBusyEntityIds.value, entity.entityId]);
   try {
     const response = await webapp.request(gatewayType("pixelmug.set"), { entityId: entity.entityId, enabled });
-    pixelMugEntityIds.value = new Set(response.result?.entityIds || []);
+    applyPixelMugResponse(response.result);
   } catch (cause) {
     globalThis.alert?.(cause.message);
   } finally {
@@ -215,6 +248,34 @@ async function togglePixelMug(entity, enabled) {
     next.delete(entity.entityId);
     pixelMugBusyEntityIds.value = next;
   }
+}
+
+function applyPixelMugResponse(result = {}) {
+  pixelMugEntityIds.value = new Set(result.entityIds || []);
+  pixelMugSettings.value = new Map((result.settings || []).map((item) => [item.entityId, item]));
+}
+
+async function syncPixelMugSetting(entity, value) {
+  const setting = { ...value, entityId: entity.entityId, domain: entity.domain };
+  const source = gatewayPrefix === "ha.external" ? "external" : "lan";
+  if (!pixelMugConfigClient) throw new Error("PixelMug is not connected.");
+  await pixelMugConfigClient.sync(setting, source);
+  const response = await webapp.request(gatewayType("pixelmug.configure"), setting);
+  applyPixelMugResponse(response.result);
+  return pixelMugSettings.value.get(entity.entityId) || setting;
+}
+
+async function loadPixelMugSetting(entity) {
+  if (!pixelMugConfigClient) throw new Error("PixelMug is not connected.");
+  const source = gatewayPrefix === "ha.external" ? "external" : "lan";
+  const item = await pixelMugConfigClient.load(source, entity.entityId);
+  const setting = pixelMugSettingFromDevice(entity, source, item ? [item] : []);
+  const next = new Map(pixelMugSettings.value);
+  if (setting.enabled) next.set(entity.entityId, setting);
+  else next.delete(entity.entityId);
+  pixelMugSettings.value = next;
+  pixelMugEntityIds.value = new Set(next.keys());
+  return setting;
 }
 </script>
 
@@ -235,6 +296,9 @@ async function togglePixelMug(entity, enabled) {
     </div>
 
     <section v-if="error" class="empty"><div>!</div><h2>{{ t('message.loadFailed') }}</h2><p>{{ error }}</p></section>
+    <section v-else-if="activeView === 'pixelmug' && hasGroups" class="pixelmug-dashboard entity-grid" aria-live="polite">
+      <EntityCard v-for="entity in pixelMugEntities" :key="entity.entityId" :entity="entity" :snapshot="snapshot" :load-camera-snapshot="loadCameraSnapshot" :pixel-mug-selected="true" :pixel-mug-busy="pixelMugBusyEntityIds.has(entity.entityId)" @open="openEntity" @call="callEntity" @pixelmug="togglePixelMug" />
+    </section>
     <section v-else-if="activeView === 'area' && hasGroups" class="area-sections" aria-live="polite">
       <section v-for="section in areaSections" :key="section.id" class="area-floor-section">
         <h2 class="area-floor-heading"><MdiIcon :icon="section.icon || 'mdi:home-outline'" :size="15" />{{ section.name }}</h2>
@@ -246,8 +310,9 @@ async function togglePixelMug(entity, enabled) {
     <section v-else-if="groups.length" class="groups" aria-live="polite">
       <RegistryGroup v-for="group in groups" :key="`${activeView}:${group.id}`" :group="group" :snapshot="snapshot" :load-camera-snapshot="loadCameraSnapshot" :pixel-mug-entity-ids="pixelMugEntityIds" :pixel-mug-busy-entity-ids="pixelMugBusyEntityIds" :force-expanded="Boolean(query.trim())" :device-layout="activeView === 'device'" @open="openEntity" @call="callEntity" @pixelmug="togglePixelMug" />
     </section>
+    <section v-else-if="activeView === 'pixelmug'" class="empty"><div>PM</div><h2>{{ t('pixelMug.dashboardEmptyTitle') }}</h2><p>{{ t('pixelMug.dashboardEmptyBody') }}</p></section>
     <section v-else class="empty"><div>⌂</div><h2>{{ t('browse.emptyTitle') }}</h2><p>{{ t('browse.emptyBody') }}</p></section>
   </main>
-  <EntityDetail v-if="activeEntity" :entity="activeEntity" :snapshot="snapshot" :busy="busy" :message="message" :load-history="loadHistory" :load-forecast="loadForecast" :load-image="loadImage" :load-camera-snapshot="loadCameraSnapshot" :load-todo-items="loadTodoItems" :call-entity-action="performEntityCall" @close="activeEntityId = undefined" @call="callEntity" />
+  <EntityDetail v-if="activeEntity" :entity="activeEntity" :snapshot="snapshot" :busy="busy" :message="message" :load-history="loadHistory" :load-forecast="loadForecast" :load-image="loadImage" :load-camera-snapshot="loadCameraSnapshot" :load-todo-items="loadTodoItems" :call-entity-action="performEntityCall" :pixel-mug-setting="activePixelMugSetting" :load-pixel-mug-setting="loadPixelMugSetting" :sync-pixel-mug-setting="syncPixelMugSetting" @close="activeEntityId = undefined" @call="callEntity" />
   </template>
 </template>

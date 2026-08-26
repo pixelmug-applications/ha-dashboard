@@ -2,6 +2,7 @@ export const VIEWS = [
   { id: "device", label: "设备" },
   { id: "area", label: "区域" },
   { id: "label", label: "标签" },
+  { id: "pixelmug", label: "Mini dashboard on PixelMug" },
 ];
 
 export const HIDDEN_SYSTEM_PLATFORMS = new Set(["backup", "hassio"]);

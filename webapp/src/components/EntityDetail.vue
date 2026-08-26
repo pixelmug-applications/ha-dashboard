@@ -37,6 +37,7 @@ import SceneDetailControl from "../ha-ui/SceneDetailControl.vue";
 import ScriptDetailControl from "../ha-ui/ScriptDetailControl.vue";
 import CameraDetailControl from "../ha-ui/CameraDetailControl.vue";
 import GroupMemberList from "../ha-ui/GroupMemberList.vue";
+import PixelMugSettingsPanel from "../ha-ui/PixelMugSettingsPanel.vue";
 import BinarySensorHistoryPanel from "../ha-ui/BinarySensorHistoryPanel.vue";
 import DeviceTrackerHistoryPanel from "../ha-ui/DeviceTrackerHistoryPanel.vue";
 import SensorHistoryPanel from "../ha-ui/SensorHistoryPanel.vue";
@@ -54,7 +55,7 @@ import { formatImageUpdatedAt } from "../ha-ui/imagePresentation.js";
 import { formatTimeValue } from "../ha-ui/timePresentation.js";
 import ActionForm from "./ActionForm.vue";
 
-const props = defineProps({ entity: { type: Object, required: true }, snapshot: { type: Object, required: true }, busy: Boolean, message: { type: Object, default: () => ({}) }, loadHistory: { type: Function, required: true }, loadForecast: { type: Function, required: true }, loadImage: { type: Function, required: true }, loadCameraSnapshot: { type: Function, required: true }, loadTodoItems: { type: Function, required: true }, callEntityAction: { type: Function, required: true } });
+const props = defineProps({ entity: { type: Object, required: true }, snapshot: { type: Object, required: true }, busy: Boolean, message: { type: Object, default: () => ({}) }, loadHistory: { type: Function, required: true }, loadForecast: { type: Function, required: true }, loadImage: { type: Function, required: true }, loadCameraSnapshot: { type: Function, required: true }, loadTodoItems: { type: Function, required: true }, callEntityAction: { type: Function, required: true }, pixelMugSetting: { type: Object, default: undefined }, loadPixelMugSetting: { type: Function, required: true }, syncPixelMugSetting: { type: Function, required: true } });
 const emit = defineEmits(["close", "call"]);
 const { t, te, locale } = useI18n();
 const contract = computed(() => entityCatalog(props.snapshot, props.entity));
@@ -64,6 +65,7 @@ const actions = computed(() => allActions.value.filter(([method]) => !handledMet
 const attributes = computed(() => [["state", props.entity.state], ...Object.entries(props.entity.attributes || {}).filter(([key]) => !["friendly_name", "icon"].includes(key))]);
 const tab = ref("control");
 const component = computed(() => props.entity.presentation?.component || contract.value.presentation?.component || props.entity.domain);
+const hasPixelMug = computed(() => ["lock", "switch", "sensor"].includes(component.value));
 const hasControls = computed(() => allActions.value.length > 0 || component.value === "weather");
 watch(() => [component.value, hasControls.value], ([kind, controls]) => {
   if (kind === "sensor" && !controls && tab.value === "control") tab.value = "history";
@@ -188,6 +190,7 @@ function setTextValue() { if (canSetText.value) call("setValue", { value: textVa
           <button v-if="hasControls" type="button" :class="{ active: tab === 'control' }" @click="tab = 'control'">{{ t('detail.controls') }}</button>
           <button type="button" :class="{ active: tab === 'history' }" @click="tab = 'history'">{{ t('detail.history') }}</button>
           <button type="button" :class="{ active: tab === 'info' }" @click="tab = 'info'">{{ t('detail.info') }}</button>
+          <button v-if="hasPixelMug" type="button" :class="{ active: tab === 'pixelmug' }" @click="tab = 'pixelmug'">{{ t('pixelMug.tab') }}</button>
         </nav>
 
         <template v-if="component === 'button'">
@@ -242,6 +245,7 @@ function setTextValue() { if (canSetText.value) call("setValue", { value: textVa
 
         <SensorHistoryPanel v-else-if="tab === 'history' && component === 'sensor'" :entity="entity" :load="loadHistory" />
         <HistoryPanel v-else-if="tab === 'history'" :entity="entity" :load="loadHistory" />
+        <PixelMugSettingsPanel v-else-if="tab === 'pixelmug'" :entity="entity" :setting="pixelMugSetting" :load="loadPixelMugSetting" :sync="syncPixelMugSetting" />
 
         <section v-else class="entity-info-panel"><h3>{{ t('detail.entityInfo') }}</h3><dl><template v-for="([key, value]) in attributes" :key="key"><dt>{{ fieldLabel(key) }}</dt><dd>{{ formatValue(value) }}</dd></template></dl></section>
       </article>

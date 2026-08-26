@@ -51,7 +51,7 @@ const snapshot = {
 };
 
 test("groups entities through device, area, and label views", () => {
-  assert.deepEqual(VIEWS.map((view) => view.id), ["device", "area", "label"]);
+  assert.deepEqual(VIEWS.map((view) => view.id), ["device", "area", "label", "pixelmug"]);
   assert.deepEqual(buildGroups(snapshot, "area").map((g) => [g.name, g.entities.length]), [["客厅", 2], ["卧室", 0]]);
   assert.deepEqual(buildGroups(snapshot, "device").map((g) => [g.name, g.entities.length]), [["客厅灯具", 1]]);
   assert.deepEqual(buildGroups(snapshot, "label").map((g) => [g.name, g.entities.length]), [["夜间", 1], ["重要", 1]]);

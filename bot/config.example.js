@@ -1,7 +1,7 @@
 export default {
   // Published PixelMug MPS application identifier and version.
   mpsID: "YOUR_MPS_ID",
-  mpsVersion: "0.1.0",
+  mpsVersion: "1.1.0",
   bubble: {
     token: "YOUR_BUBBLE_BOT_TOKEN",
     apiBaseUrl: "https://api.devjeejio.com:5443/im/",

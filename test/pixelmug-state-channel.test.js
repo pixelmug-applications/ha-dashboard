@@ -16,7 +16,8 @@ test("parses only valid MPY state requests", () => {
   assert.equal(pixelMugState("lock.front_door", { state: "locked" }), "LOCKED");
   assert.equal(pixelMugState("lock.front_door", "unlocking"), "UNLOCKING");
   assert.equal(pixelMugState("lock.front_door", "unknown"), "");
-  assert.equal(pixelMugState("sensor.temperature", "23"), "");
+  assert.equal(pixelMugState("sensor.temperature", "23"), "23");
+  assert.equal(pixelMugState("sensor.temperature", { state: "23.66", capabilities: { measurement: { value: 23.66, unit: "°C", suggestedDisplayPrecision: 1 } } }), "23.7°C");
 });
 
 test("persists a lock subscription and pushes lock state transitions", async () => {
@@ -40,18 +41,19 @@ test("persists a lock subscription and pushes lock state transitions", async () 
   }).load();
   const ctx = { chat: { id: "chat-1", type: "private" } };
 
-  await channel.setSubscription(ctx, "lan", entity, true);
+  await channel.setSubscription(ctx, "lan", entity, true, { displayName: "Entry", notificationsEnabled: false, soundEnabled: true });
   assert.deepEqual(calls.map((item) => item.rpc.params.message), [
     "HAD1|SUB|lan|lock.front_door",
     "HAD1|STATE|lan|lock.front_door|LOCKED",
   ]);
+  assert.deepEqual(channel.forChat(ctx.chat, "lan").map((item) => ({ name: item.displayName, notify: item.notificationsEnabled, sound: item.soundEnabled })), [{ name: "Entry", notify: false, sound: false }]);
 
   await channel.handleStateChanged("lan", {
     entityId: entity.entityId,
     oldState: { state: "locked" },
     newState: { state: "unlocking" },
   });
-  assert.equal(calls.at(-1).rpc.params.message, "HAD1|EVENT|lan|lock.front_door|LOCKED|UNLOCKING");
+  assert.equal(calls.at(-1).rpc.params.message, "HAD1|STATE|lan|lock.front_door|LOCKED");
 
   entity.state = "unlocked";
   await channel.handleDeviceNotify({

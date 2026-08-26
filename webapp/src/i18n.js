@@ -4,7 +4,7 @@ export const messages = {
   "zh-CN": {
     app: { fallbackHome: "我的家", eyebrow: "HOME ASSISTANT" },
     connection: { pending: "连接中", syncing: "同步中", online: "实时", offline: "已断开", failed: "连接失败" },
-    view: { device: "设备", floor: "楼层", area: "区域", label: "标签", aria: "浏览方式" },
+    view: { device: "设备", floor: "楼层", area: "区域", label: "标签", pixelmug: "PixelMug 迷你仪表盘", aria: "浏览方式" },
     browse: { search: "搜索实体", entities: "{count} 个实体", emptyTitle: "这里还没有分组", emptyBody: "可在 Home Assistant 中设置设备、区域或标签。", noEntities: "暂无实体", noAreas: "暂无区域", otherAreas: "其他区域" },
     detail: { close: "关闭", controls: "控制", history: "历史", info: "信息", entityInfo: "实体信息", current: "当前状态", justNow: "刚刚更新", minutesAgo: "{count} 分钟前更新", hoursAgo: "{count} 小时前更新", daysAgo: "{count} 天前更新" },
     history: { last24Hours: "最近 24 小时", loading: "正在加载历史记录…", empty: "没有历史记录", failed: "无法加载历史记录", minimum: "最低", maximum: "最高", latest: "最新" },
@@ -17,7 +17,7 @@ export const messages = {
   "en-US": {
     app: { fallbackHome: "My home", eyebrow: "HOME ASSISTANT" },
     connection: { pending: "Connecting", syncing: "Syncing", online: "Live", offline: "Offline", failed: "Connection failed" },
-    view: { device: "Devices", floor: "Floors", area: "Areas", label: "Labels", aria: "Browse by" },
+    view: { device: "Devices", floor: "Floors", area: "Areas", label: "Labels", pixelmug: "Mini dashboard on PixelMug", aria: "Browse by" },
     browse: { search: "Search entities", entities: "{count} entities", emptyTitle: "No groups yet", emptyBody: "Create devices, areas, or labels in Home Assistant.", noEntities: "No entities", noAreas: "No areas", otherAreas: "Other areas" },
     detail: { close: "Close", controls: "Controls", history: "History", info: "Info", entityInfo: "Entity information", current: "Current state", justNow: "Updated just now", minutesAgo: "Updated {count} minutes ago", hoursAgo: "Updated {count} hours ago", daysAgo: "Updated {count} days ago" },
     history: { last24Hours: "Last 24 hours", loading: "Loading history…", empty: "No history available", failed: "Could not load history", minimum: "Minimum", maximum: "Maximum", latest: "Latest" },
@@ -97,6 +97,14 @@ messages["zh-CN"].zone = { peopleInZone: "区域内人数" };
 messages["en-US"].zone = { peopleInZone: "People in zone" };
 messages["zh-CN"].pixelMug = { show: "在 PixelMug 上显示", hide: "停止在 PixelMug 上显示" };
 messages["en-US"].pixelMug = { show: "Show on PixelMug", hide: "Stop showing on PixelMug" };
+Object.assign(messages["zh-CN"].pixelMug, { tab: "PixelMug", title: "PixelMug \u663e\u793a", description: "\u914d\u7f6e\u6b64\u5b9e\u4f53\u5728 PixelMug \u4e0a\u7684\u72b6\u6001\u8f6e\u64ad\u548c\u4e8b\u4ef6\u63d0\u9192\u3002", carousel: "\u8f6e\u64ad\u663e\u793a\u72b6\u6001", carouselHint: "\u5c06\u6b64\u5b9e\u4f53\u52a0\u5165 PixelMug \u72b6\u6001\u8f6e\u64ad\u3002", displayName: "\u663e\u793a\u540d\u79f0", notifications: "\u4e8b\u4ef6\u901a\u77e5", notificationsHint: "\u72b6\u6001\u53d8\u5316\u65f6\u663e\u793a 30 \u79d2\u63d0\u9192\u5361\u7247\u3002", sound: "\u901a\u77e5\u97f3\u6548", soundHint: "\u4e8b\u4ef6\u63d0\u9192\u51fa\u73b0\u65f6\u64ad\u653e\u63d0\u793a\u97f3\u3002", sync: "\u540c\u6b65\u5230 PixelMug", syncing: "\u6b63\u5728\u540c\u6b65...", synced: "\u5df2\u540c\u6b65\u5230 PixelMug\u3002" });
+Object.assign(messages["en-US"].pixelMug, { tab: "PixelMug", title: "PixelMug display", description: "Configure this entity's carousel state and event reminders.", carousel: "Show in carousel", carouselHint: "Add this entity to the PixelMug state carousel.", displayName: "Display name", notifications: "Event notifications", notificationsHint: "Show a 30-second card when its state changes.", sound: "Notification sound", soundHint: "Play a prompt sound when the reminder appears.", sync: "Sync to PixelMug", syncing: "Syncing...", synced: "Synced to PixelMug." });
+Object.assign(messages["zh-CN"].pixelMug, { dashboardEmptyTitle: "尚未设置轮播实体", dashboardEmptyBody: "可在实体详情页的 PixelMug 标签中开启状态轮播。" });
+Object.assign(messages["en-US"].pixelMug, { dashboardEmptyTitle: "No carousel entities", dashboardEmptyBody: "Enable state carousel from an entity's PixelMug tab." });
+messages["zh-CN"].pixelMug.sensorDescription = "\u914d\u7f6e\u6b64\u4f20\u611f\u5668\u5728 PixelMug \u4e0a\u7684\u72b6\u6001\u8f6e\u64ad\u3002";
+messages["en-US"].pixelMug.sensorDescription = "Configure this sensor's state carousel on PixelMug.";
+messages["zh-CN"].pixelMug.loading = "\u6b63\u5728\u4ece PixelMug \u8bfb\u53d6\u914d\u7f6e...";
+messages["en-US"].pixelMug.loading = "Loading configuration from PixelMug...";
 
 export function detectLocale() {
   return globalThis.JeeWeb?.Language === "zh-CN" ? "zh-CN" : "en-US";
