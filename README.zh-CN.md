@@ -11,9 +11,7 @@
 
 部署、授权、邀请码兑换和 Connector 配置步骤见 [LAN 与 Relay 连接指南](docs/connection-modes.md)。在冒泡私聊中发送 `/ha` 可打开面板，发送 `/ha_status` 可查看已保存的连接。
 
-Bot 通过官方 `home-assistant-js-websocket` 读取 Home Assistant 状态和注册表，并收发提醒事件。Relay 连接使用应用内的 `bot/hass-external-client.js` 接入中继隧道。WebApp 由 Studio 静态托管，配置请求走 Bubble WebApp Gateway，杯端状态和提醒走 `mpyVmEvent` 和 `talMpyPushMessage`。
-
-Bot 和 WebApp 支持简体中文和英文。Bot 根据冒泡会话或用户语言选择回复，缺少语言信息时读取可选的 `APP_LOCALE`，再回退到英文。WebApp 使用 Vue 3 + Vite，根据冒泡提供的 `JeeWeb.Language` 显示界面。
+Bot 通过官方 `home-assistant-js-websocket` 读取 Home Assistant 状态和注册表，并收发提醒事件。Relay 连接使用应用内的 `bot/hass-external-client.js` 接入中继隧道。WebApp 由 Studio 静态托管，配置请求走 Bubble WebApp Gateway，杯端状态和提醒走冒泡设备消息通道，不需要 BLE。
 
 ## 数据与控制边界
 
@@ -25,11 +23,10 @@ Bot 持有 HASS 连接与凭据。WebApp 只读取可加入杯端看板的实体
 
 1. 将 [通用确认提醒蓝图](docs/blueprints/automation/pixelmug/actionable_notification.yaml) 复制到 Home Assistant 配置目录下的 `blueprints/automation/pixelmug/`，再用它创建自动化。也可以从 [自动化示例](docs/automation/README.md) 复制一份完整配置到自动化编辑器。
 2. 在 HASS 中给创建好的自动化实体加上 `PixelMug` 标签，标签名称忽略大小写。
-3. 在 WebApp 的「设置 → 提醒设置」开启这条自动化的提醒。如果会话绑定了多只杯子，
-   可以选择接收设备。点「保存配置」后，Bot 保存订阅并下发杯端提醒和音效设置。
+3. 在 WebApp 的「提醒设置」开启这条自动化的提醒。当前 Bot 每个会话只能绑定一只 PixelMugS1，提醒发送到该设备。点「保存配置」后，Bot 保存订阅并下发杯端提醒和音效设置。
 4. 在杯端安装当前版本的 MPS，触发自动化。杯子只接收当前家庭的提醒，换家庭时清除上一家庭的提醒。
-   仅提醒显示倒计时，点击可提前关闭。
-   确认提醒在屏幕底部显示跳动的箭头，轻触后 HASS 执行确认分支，超时则由 HASS 处理。
+   - 仅提醒显示倒计时，点击可提前关闭。
+   - 确认提醒在屏幕底部显示跳动的箭头，轻触后 HASS 执行确认分支，超时则由 HASS 处理。
 
 [自动化示例](docs/automation/README.md) 里有安装步骤和自定义提醒的事件格式。
 

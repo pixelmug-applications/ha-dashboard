@@ -1,6 +1,6 @@
 {
   "name": "ha-state-board",
-  "version": "1.0.20",
+  "version": "1.0.0",
   "description": "Home Assistant entity carousel and automation notifications for PixelMugS1.",
   "author": "PixelMug",
   "category": "Tool",

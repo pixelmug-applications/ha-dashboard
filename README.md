@@ -11,9 +11,7 @@ Use the WebApp to configure a home state board and automation reminders for Pixe
 
 See the [LAN and Relay connection guide](docs/connection-modes.md) for deployment, authorization, invitation redemption, and Connector setup. In a private Bubble chat, send `/ha` to open the dashboard or `/ha_status` to view saved connections.
 
-The Bot uses the official `home-assistant-js-websocket` library to read Home Assistant states and registries and exchange reminder events. Relay connections use the app's `bot/hass-external-client.js` to reach Home Assistant through the tunnel. Studio serves the WebApp as a static site. Configuration requests go through the Bubble WebApp Gateway. State updates and reminders use the `mpyVmEvent` and `talMpyPushMessage` device channels.
-
-The Bot and WebApp support Simplified Chinese and English. The Bot uses the Bubble chat or user's language. If neither is available, it checks the optional `APP_LOCALE` setting and then defaults to English. The Vue 3 and Vite WebApp uses the `JeeWeb.Language` value supplied by Bubble.
+The Bot uses the official `home-assistant-js-websocket` library to read Home Assistant states and registries and exchange reminder events. Relay connections use the app's `bot/hass-external-client.js` to reach Home Assistant through the tunnel. Studio serves the WebApp as a static site. Configuration requests go through the Bubble WebApp Gateway. State updates and reminders use Bubble RPC messages, not BLE.
 
 ## Data and control
 
@@ -25,7 +23,7 @@ The Bot manages the Home Assistant connection and credentials. The WebApp reads 
 
 1. Copy the [actionable notification blueprint](docs/blueprints/automation/pixelmug/actionable_notification.yaml) into `blueprints/automation/pixelmug/` inside your Home Assistant configuration directory, then use it to create an automation. You can also paste a complete configuration from the [automation examples](docs/automation/README.md) into the automation editor.
 2. Add the `PixelMug` label to the automation entity in Home Assistant. The label is matched case-insensitively.
-3. In the WebApp, enable the automation under **Reminders**. If multiple mugs are bound to the conversation, choose the receiving device. Select **Save configuration** to save the subscription and send the reminder and sound settings to PixelMug.
+3. In the WebApp, enable the automation under **Reminders**. The Bot supports one PixelMugS1 per conversation and sends reminders to that device. Select **Save configuration** to save the subscription and send the reminder and sound settings to PixelMug.
 4. Install the current MPS version on your PixelMug and trigger the automation. The mug receives reminders for the active home. Switching homes clears reminders from the previous home.
    - A reminder without confirmation shows a countdown. Tap to dismiss it early.
    - A reminder that requires confirmation shows a bouncing arrow at the bottom of the display. Tap to run the confirmation branch in Home Assistant. Home Assistant handles the timeout.
