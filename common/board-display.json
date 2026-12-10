@@ -1,0 +1,389 @@
+{
+  "version": 1,
+  "iconAtlas": {
+    "fallback": "generic",
+    "slots": {
+      "generic": 0, "alarm-panel": 1, "alarm-disarmed": 2, "alarm-armed": 3,
+      "alarm-triggered": 4, "alert": 5, "binary-sensor": 6, "battery": 7,
+      "gas": 8, "thermometer": 9, "network": 10, "door": 11,
+      "garage": 12, "light": 13, "lock": 14, "drop": 15,
+      "motion": 16, "person": 17, "plug": 18, "electricity": 19,
+      "smoke": 20, "speaker": 21, "update": 22, "window": 23,
+      "climate": 24, "climate-cool": 25, "climate-heat": 26, "fan": 27,
+      "number": 28, "cover": 29, "cover-open": 30, "cover-closed": 31,
+      "cover-moving": 32, "location": 33, "fan-on": 34, "humidifier": 35,
+      "humidifier-on": 36, "switch": 37, "switch-on": 38, "switch-off": 39,
+      "select": 40, "mower": 41, "mower-error": 42, "light-on": 43,
+      "light-off": 44, "lock-closed": 45, "lock-open": 46, "lock-jammed": 47,
+      "media-play": 48, "media-pause": 49, "plant": 50, "sensor": 51,
+      "air-quality": 52, "pressure": 53, "frequency": 54, "flow": 55,
+      "wind": 56, "distance": 57, "speed": 58, "weight": 59,
+      "blood-glucose": 60, "siren": 61, "siren-on": 62, "vacuum": 63,
+      "vacuum-docked": 64, "vacuum-error": 65, "valve": 66, "valve-open": 67,
+      "valve-closed": 68, "valve-moving": 69, "water-heater": 70, "weather": 71,
+      "weather-night": 72, "weather-cloud": 73, "weather-fog": 74, "weather-snow": 75,
+      "weather-storm": 76, "weather-rain": 77, "weather-sun": 78, "reminder-countdown": 79
+    }
+  },
+  "defaultFields": [{ "path": "state" }],
+  "domains": {
+    "alarm_control_panel": {
+      "enabled": true,
+      "icon": {
+        "default": "alarm-panel",
+        "byState": {
+          "disarmed": "alarm-disarmed", "armed_home": "alarm-armed", "armed_away": "alarm-armed", "armed_night": "alarm-armed",
+          "armed_vacation": "alarm-armed", "armed_custom_bypass": "alarm-armed", "triggered": "alarm-triggered"
+        }
+      },
+      "fields": [{
+        "path": "state",
+        "valueMap": {
+          "disarmed": "DISARMED",
+          "armed_home": "ARM HOME",
+          "armed_away": "ARM AWAY",
+          "armed_night": "ARM NIGHT",
+          "armed_vacation": "ARM VAC",
+          "armed_custom_bypass": "ARM BYPASS",
+          "arming": "ARMING",
+          "disarming": "DISARMING",
+          "pending": "ENTRY DELAY",
+          "triggered": "ALARM"
+        }
+      }]
+    },
+    "alert": {
+      "enabled": true,
+      "icon": {
+        "default": "alert",
+        "byState": { "on": "alarm-triggered" }
+      },
+      "fields": [{
+        "path": "state",
+        "valueMap": { "idle": "CLEAR", "on": "ALERT", "off": "ACKED" }
+      }]
+    },
+    "binary_sensor": {
+      "enabled": true,
+      "icon": {
+        "default": "binary-sensor",
+        "byDeviceClass": {
+          "battery": "battery", "battery_charging": "battery", "carbon_monoxide": "gas", "cold": "thermometer",
+          "connectivity": "network", "door": "door", "garage_door": "garage", "gas": "gas",
+          "heat": "thermometer", "light": "light", "lock": "lock", "moisture": "drop",
+          "motion": "motion", "moving": "motion", "occupancy": "person", "opening": "door",
+          "plug": "plug", "power": "electricity", "presence": "person", "problem": "alert",
+          "running": "motion", "safety": "alarm-panel", "smoke": "smoke", "sound": "speaker",
+          "tamper": "alert", "update": "update", "vibration": "motion", "window": "window"
+        }
+      },
+      "deviceClasses": [
+        "battery", "battery_charging", "carbon_monoxide", "cold", "connectivity",
+        "door", "garage_door", "gas", "heat", "light", "lock", "moisture",
+        "motion", "moving", "occupancy", "opening", "plug", "power", "presence",
+        "problem", "running", "safety", "smoke", "sound", "tamper", "update",
+        "vibration", "window"
+      ],
+      "fields": [{
+        "path": "state",
+        "valueMapByDeviceClass": {
+          "battery": { "on": "LOW", "off": "OK" },
+          "battery_charging": { "on": "CHARGING", "off": "IDLE" },
+          "carbon_monoxide": { "on": "CO", "off": "CLEAR" },
+          "cold": { "on": "COLD", "off": "OK" },
+          "connectivity": { "on": "ONLINE", "off": "OFFLINE" },
+          "door": { "on": "OPEN", "off": "CLOSED" },
+          "garage_door": { "on": "OPEN", "off": "CLOSED" },
+          "gas": { "on": "GAS", "off": "CLEAR" },
+          "heat": { "on": "HOT", "off": "OK" },
+          "light": { "on": "LIGHT", "off": "DARK" },
+          "lock": { "on": "UNLOCKED", "off": "LOCKED" },
+          "moisture": { "on": "WET", "off": "DRY" },
+          "motion": { "on": "MOTION", "off": "CLEAR" },
+          "moving": { "on": "MOVING", "off": "STOPPED" },
+          "occupancy": { "on": "OCCUPIED", "off": "EMPTY" },
+          "opening": { "on": "OPEN", "off": "CLOSED" },
+          "plug": { "on": "PLUGGED", "off": "UNPLUGGED" },
+          "power": { "on": "POWER", "off": "NO POWER" },
+          "presence": { "on": "HOME", "off": "AWAY" },
+          "problem": { "on": "FAULT", "off": "OK" },
+          "running": { "on": "RUNNING", "off": "IDLE" },
+          "safety": { "on": "UNSAFE", "off": "SAFE" },
+          "smoke": { "on": "SMOKE", "off": "CLEAR" },
+          "sound": { "on": "SOUND", "off": "QUIET" },
+          "tamper": { "on": "TAMPER", "off": "OK" },
+          "update": { "on": "UPDATE", "off": "CURRENT" },
+          "vibration": { "on": "VIBRATION", "off": "STILL" },
+          "window": { "on": "OPEN", "off": "CLOSED" }
+        }
+      }]
+    },
+    "climate": {
+      "enabled": true,
+      "icon": {
+        "default": "climate",
+        "byState": { "cool": "climate-cool", "heat": "climate-heat", "fan_only": "fan", "dry": "drop" }
+      },
+      "fields": [
+        { "path": "attributes.current_temperature", "label": { "zh-CN": "当前温度", "en-US": "Current temperature" }, "format": "temperature" },
+        { "path": "attributes.temperature", "label": { "zh-CN": "目标温度", "en-US": "Target temperature" }, "format": "temperature", "prefix": "SET" },
+        { "path": "state", "valueMap": {
+          "off": "OFF", "cool": "COOL", "heat": "HEAT", "heat_cool": "AUTO TEMP",
+          "auto": "AUTO", "dry": "DRY", "fan_only": "FAN"
+        } },
+        {
+          "path": "attributes.hvac_action",
+          "label": { "zh-CN": "当前运行状态", "en-US": "Current activity" },
+          "valueMap": {
+            "cooling": "COOLING", "defrosting": "DEFROST", "drying": "DRYING", "fan": "FAN ON",
+            "heating": "HEATING", "idle": "IDLE", "off": "OFF", "preheating": "PREHEAT"
+          }
+        }
+      ]
+    },
+    "counter": {
+      "enabled": true,
+      "icon": { "default": "number" },
+      "fields": [{ "path": "state" }]
+    },
+    "cover": {
+      "enabled": true,
+      "icon": {
+        "default": "cover",
+        "byState": { "open": "cover-open", "closed": "cover-closed", "opening": "cover-moving", "closing": "cover-moving" }
+      },
+      "fields": [
+        { "path": "state", "valueMap": { "open": "OPEN", "opening": "OPENING", "closed": "CLOSED", "closing": "CLOSING" } },
+        { "path": "attributes.current_position", "label": { "zh-CN": "开合百分比", "en-US": "Position" }, "format": "percent" }
+      ]
+    },
+    "device_tracker": {
+      "enabled": false,
+      "icon": { "default": "location" }
+    },
+    "fan": {
+      "enabled": true,
+      "icon": {
+        "default": "fan",
+        "byState": { "on": "fan-on" }
+      },
+      "fields": [
+        { "path": "state", "valueMap": { "on": "ON", "off": "OFF" } },
+        { "path": "attributes.percentage", "label": { "zh-CN": "风速", "en-US": "Fan speed" }, "format": "percent", "whenState": "on" },
+        {
+          "path": "attributes.preset_mode",
+          "label": { "zh-CN": "预设模式", "en-US": "Preset mode" },
+          "whenState": "on",
+          "valueMap": { "auto": "AUTO", "eco": "ECO", "breeze": "BREEZE" }
+        }
+      ]
+    },
+    "humidifier": {
+      "enabled": true,
+      "icon": {
+        "default": "humidifier",
+        "byState": { "on": "humidifier-on" }
+      },
+      "fields": [
+        { "path": "state", "valueMap": { "on": "ON", "off": "OFF" } },
+        { "path": "attributes.current_humidity", "label": { "zh-CN": "当前湿度", "en-US": "Current humidity" }, "format": "percent", "prefix": "RH" },
+        { "path": "attributes.humidity", "label": { "zh-CN": "目标湿度", "en-US": "Target humidity" }, "format": "percent", "prefix": "SET" },
+        {
+          "path": "attributes.action",
+          "label": { "zh-CN": "当前运行状态", "en-US": "Current activity" },
+          "valueMap": { "humidifying": "HUMIDIFY", "drying": "DRYING", "idle": "IDLE", "off": "OFF" }
+        }
+      ]
+    },
+    "input_boolean": {
+      "enabled": true,
+      "icon": {
+        "default": "switch",
+        "byState": { "on": "switch-on", "off": "switch-off" }
+      },
+      "fields": [{ "path": "state", "valueMap": { "on": "ON", "off": "OFF" } }]
+    },
+    "input_number": {
+      "enabled": true,
+      "icon": { "default": "number" },
+      "fields": [{ "path": "state", "format": "measurement" }]
+    },
+    "input_select": {
+      "enabled": true,
+      "icon": { "default": "select" },
+      "fields": [{ "path": "state" }]
+    },
+    "lawn_mower": {
+      "enabled": true,
+      "icon": {
+        "default": "mower",
+        "byState": { "error": "mower-error" }
+      },
+      "fields": [
+        {
+          "path": "state",
+          "valueMap": { "mowing": "MOWING", "returning": "RETURN", "docked": "DOCKED", "paused": "PAUSED", "idle": "IDLE", "error": "ERROR" }
+        }
+      ]
+    },
+    "light": {
+      "enabled": true,
+      "icon": {
+        "default": "light",
+        "byState": { "on": "light-on", "off": "light-off" }
+      },
+      "fields": [
+        { "path": "state", "valueMap": { "on": "ON", "off": "OFF" } },
+        { "path": "attributes.brightness", "label": { "zh-CN": "亮度", "en-US": "Brightness" }, "format": "brightnessPercent", "whenState": "on" },
+        { "path": "attributes.color_temp_kelvin", "label": { "zh-CN": "色温", "en-US": "Color temperature" }, "format": "kelvin", "whenState": "on" }
+      ]
+    },
+    "lock": {
+      "enabled": true,
+      "icon": {
+        "default": "lock",
+        "byState": {
+          "locked": "lock-closed", "locking": "lock-closed", "unlocked": "lock-open", "unlocking": "lock-open",
+          "open": "lock-open", "opening": "lock-open", "jammed": "lock-jammed"
+        }
+      },
+      "fields": [{ "path": "state", "valueMap": {
+        "locked": "LOCKED", "locking": "LOCKING", "unlocked": "UNLOCKED",
+        "unlocking": "UNLOCKING", "jammed": "JAMMED", "open": "OPEN", "opening": "OPENING"
+      } }]
+    },
+    "media_player": {
+      "enabled": true,
+      "icon": {
+        "default": "speaker",
+        "byState": { "playing": "media-play", "paused": "media-pause" }
+      },
+      "fields": [
+        {
+          "path": "state",
+          "valueMap": { "playing": "PLAY", "paused": "PAUSE", "buffering": "BUFFER", "idle": "IDLE", "on": "ON", "off": "OFF", "standby": "STBY" }
+        },
+        { "path": "attributes.media_title", "label": { "zh-CN": "媒体标题", "en-US": "Media title" } },
+        { "path": "attributes.source", "label": { "zh-CN": "输入源", "en-US": "Input source" } }
+      ]
+    },
+    "number": {
+      "enabled": true,
+      "icon": { "default": "number" },
+      "fields": [{ "path": "state", "format": "measurement" }]
+    },
+    "person": {
+      "enabled": true,
+      "icon": { "default": "person" },
+      "fields": [{ "path": "state", "valueMap": { "home": "HOME", "not_home": "AWAY" } }]
+    },
+    "plant": {
+      "enabled": false,
+      "icon": { "default": "plant" }
+    },
+    "select": {
+      "enabled": true,
+      "icon": { "default": "select" },
+      "fields": [{ "path": "state" }]
+    },
+    "sensor": {
+      "enabled": true,
+      "icon": {
+        "default": "sensor",
+        "byDeviceClass": {
+          "absolute_humidity": "drop", "aqi": "air-quality", "atmospheric_pressure": "pressure", "battery": "battery",
+          "carbon_dioxide": "gas", "carbon_monoxide": "gas", "current": "electricity", "data_rate": "network",
+          "energy": "electricity", "energy_storage": "battery", "frequency": "frequency", "gas": "gas",
+          "humidity": "drop", "illuminance": "light", "moisture": "drop", "pm1": "air-quality",
+          "pm25": "air-quality", "pm10": "air-quality", "power": "electricity", "pressure": "pressure",
+          "signal_strength": "network", "temperature": "thermometer", "voltage": "electricity", "water": "drop",
+          "volume_flow_rate": "flow", "wind_speed": "wind", "distance": "distance", "speed": "speed",
+          "weight": "weight", "blood_glucose_concentration": "blood-glucose"
+        }
+      },
+      "deviceClasses": [
+        "absolute_humidity", "aqi", "atmospheric_pressure",
+        "battery", "carbon_dioxide", "carbon_monoxide", "current",
+        "data_rate", "energy", "energy_storage", "frequency", "gas",
+        "humidity", "illuminance", "moisture", "pm1", "pm25", "pm10", "power",
+        "pressure", "signal_strength", "temperature", "voltage", "water",
+        "volume_flow_rate", "wind_speed", "distance", "speed", "weight", "blood_glucose_concentration"
+      ],
+      "fields": [{ "path": "state", "format": "measurement" }]
+    },
+    "siren": {
+      "enabled": false,
+      "icon": {
+        "default": "siren",
+        "byState": { "on": "siren-on" }
+      }
+    },
+    "switch": {
+      "enabled": true,
+      "icon": {
+        "default": "switch",
+        "byState": { "on": "switch-on", "off": "switch-off" }
+      },
+      "fields": [{ "path": "state", "valueMap": { "on": "ON", "off": "OFF" } }]
+    },
+    "vacuum": {
+      "enabled": true,
+      "icon": {
+        "default": "vacuum",
+        "byState": { "docked": "vacuum-docked", "error": "vacuum-error" }
+      },
+      "fields": [
+        {
+          "path": "state",
+          "valueMap": { "cleaning": "CLEAN", "returning": "RETURN", "docked": "DOCKED", "paused": "PAUSED", "idle": "IDLE", "error": "ERROR" }
+        }
+      ]
+    },
+    "valve": {
+      "enabled": true,
+      "icon": {
+        "default": "valve",
+        "byState": { "open": "valve-open", "closed": "valve-closed", "opening": "valve-moving", "closing": "valve-moving" }
+      },
+      "fields": [
+        { "path": "state", "valueMap": { "open": "OPEN", "opening": "OPENING", "closed": "CLOSED", "closing": "CLOSING" } },
+        { "path": "attributes.current_position", "label": { "zh-CN": "阀门开度", "en-US": "Valve position" }, "format": "percent" }
+      ]
+    },
+    "water_heater": {
+      "enabled": true,
+      "icon": { "default": "water-heater" },
+      "fields": [
+        { "path": "attributes.current_temperature", "format": "temperature", "alwaysShow": true },
+        { "path": "state", "valueMap": {
+          "on": "ON", "off": "OFF", "eco": "ECO", "electric": "ELECTRIC", "performance": "PERFORM",
+          "high_demand": "HIGH DEMAND", "heat_pump": "HEAT PUMP", "gas": "GAS"
+        } },
+        { "path": "attributes.temperature", "label": { "zh-CN": "目标水温", "en-US": "Target water temperature" }, "format": "temperature", "prefix": "SET" }
+      ]
+    },
+    "weather": {
+      "enabled": true,
+      "icon": {
+        "default": "weather",
+        "byState": {
+          "clear-night": "weather-night", "cloudy": "weather-cloud", "fog": "weather-fog", "hail": "weather-snow",
+          "lightning": "weather-storm", "lightning-rainy": "weather-storm", "partlycloudy": "weather", "pouring": "weather-rain",
+          "rainy": "weather-rain", "snowy": "weather-snow", "snowy-rainy": "weather-snow", "sunny": "weather-sun",
+          "windy": "wind", "windy-variant": "wind", "exceptional": "alert"
+        }
+      },
+      "fields": [
+        { "path": "attributes.temperature", "format": "temperature", "unitAttribute": "temperature_unit", "alwaysShow": true },
+        { "path": "state", "valueMap": {
+          "clear-night": "CLEAR", "cloudy": "CLOUDY", "fog": "FOG", "hail": "HAIL",
+          "lightning": "THUNDER", "lightning-rainy": "T-STORM", "partlycloudy": "PART CLOUD",
+          "pouring": "HEAVY RAIN", "rainy": "RAIN", "snowy": "SNOW", "snowy-rainy": "RAIN SNOW",
+          "sunny": "SUNNY", "windy": "WINDY", "windy-variant": "WIND CLOUD", "exceptional": "EXTREME"
+        } },
+        { "path": "attributes.apparent_temperature", "label": { "zh-CN": "体感温度", "en-US": "Feels like" }, "format": "temperature", "unitAttribute": "temperature_unit", "prefix": "FEEL" },
+        { "path": "attributes.humidity", "label": { "zh-CN": "湿度", "en-US": "Humidity" }, "format": "percent", "prefix": "RH" }
+      ]
+    }
+  }
+}

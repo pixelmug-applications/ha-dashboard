@@ -1,0 +1,16 @@
+alias: "PixelMug · Fan stopped reminder"
+mode: single
+triggers:
+  - trigger: state
+    entity_id: fan.living_room
+    from: "on"
+    to: "off"
+actions:
+  - event: pixelmug_notify
+    event_data:
+      automation_entity_id: "{{ this.entity_id }}"
+      notification_id: "{{ context.id }}"
+      title: "FAN OFF"
+      requires_ack: false
+      sound: true
+      ttl_seconds: 15

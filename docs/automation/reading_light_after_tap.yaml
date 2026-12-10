@@ -1,0 +1,36 @@
+alias: "PixelMug · Tap to turn on a reading light after sunset"
+mode: single
+triggers:
+  - trigger: sun
+    event: sunset
+    offset: "00:15:00"
+conditions:
+  - condition: numeric_state
+    entity_id: zone.home
+    above: 0
+  - condition: state
+    entity_id: switch.reading_lamp_plug
+    state: "off"
+actions:
+  - variables:
+      notification_id: "{{ context.id }}"
+      confirmation_seconds: 30
+  - event: pixelmug_notify
+    event_data:
+      automation_entity_id: "{{ this.entity_id }}"
+      notification_id: "{{ notification_id }}"
+      title: "READING LIGHT?"
+      requires_ack: true
+      ttl_seconds: "{{ confirmation_seconds }}"
+  - wait_for_trigger:
+      - trigger: event
+        event_type: pixelmug_notification_ack
+        event_data:
+          automation_entity_id: "{{ this.entity_id }}"
+          notification_id: "{{ notification_id }}"
+    timeout:
+      seconds: "{{ confirmation_seconds }}"
+    continue_on_timeout: false
+  - action: switch.turn_on
+    target:
+      entity_id: switch.reading_lamp_plug

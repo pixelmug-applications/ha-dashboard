@@ -1,0 +1,18 @@
+{
+  "name": "pixelmug-ha-dashboard-webapp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@jeejio-bubble/bot": "0.1.10",
+    "@mdi/js": "7.4.47",
+    "vue": "^3.4.21"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.4",
+    "vite": "^5.0.8"
+  }
+}

@@ -1,0 +1,18 @@
+alias: "PixelMug · Door unlocked reminder"
+mode: single
+triggers:
+  - trigger: state
+    entity_id: lock.front_door
+    not_from:
+      - "unknown"
+      - "unavailable"
+    to: "unlocked"
+actions:
+  - event: pixelmug_notify
+    event_data:
+      automation_entity_id: "{{ this.entity_id }}"
+      notification_id: "{{ context.id }}"
+      title: "DOOR UNLOCKED"
+      requires_ack: false
+      sound: true
+      ttl_seconds: 15

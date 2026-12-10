@@ -1,0 +1,31 @@
+alias: "PixelMug · Confirm a scene when laundry finishes"
+mode: single
+triggers:
+  - trigger: state
+    entity_id: sensor.washer_cycle
+    from: "running"
+    to: "finished"
+actions:
+  - variables:
+      notification_id: "{{ context.id }}"
+      confirmation_seconds: 30
+  - event: pixelmug_notify
+    event_data:
+      automation_entity_id: "{{ this.entity_id }}"
+      notification_id: "{{ notification_id }}"
+      title: "LAUNDRY DONE"
+      requires_ack: true
+      sound: true
+      ttl_seconds: "{{ confirmation_seconds }}"
+  - wait_for_trigger:
+      - trigger: event
+        event_type: pixelmug_notification_ack
+        event_data:
+          automation_entity_id: "{{ this.entity_id }}"
+          notification_id: "{{ notification_id }}"
+    timeout:
+      seconds: "{{ confirmation_seconds }}"
+    continue_on_timeout: false
+  - action: scene.turn_on
+    target:
+      entity_id: scene.laundry_ready

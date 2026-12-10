@@ -1,25 +1,21 @@
 const READY_EVENTS = new Set(["MPS_IS_RUNNING"]);
 const FAILED_EVENTS = new Set(["INSTALL_FAIL", "RUNNING_FAIL"]);
 const LAUNCH_TIMEOUT_MS = 45000;
+const deviceEventListeners = new WeakMap();
 
-export function mpsConfigFromLocation(search = globalThis.location?.search || "") {
-  const params = new URLSearchParams(search);
-  return {
-    id: clean(params.get("mps_id")),
-    version: clean(params.get("mps_version")),
-  };
-}
-
-export async function installPixelMugApp(webapp, config, onPhase = () => {}) {
+export async function installPixelMugApp(webapp, config, onPhase = () => {}, signal) {
+  if (signal?.aborted) throw signal.reason;
   if (!config.id || !config.version) throw new Error("The bot has not configured an MPS ID and version.");
   onPhase("finding");
   const devices = await webapp.getDevices();
+  if (signal?.aborted) throw signal.reason;
   const device = devices.find(isPixelMugS1);
   if (!device) throw new Error("Bind a PixelMugS1 to this chat before opening the dashboard.");
 
   onPhase("requesting", device);
   await webapp.subscribeDeviceEvents(device);
-  const waitForReady = createReadyWaiter(webapp, device, onPhase);
+  if (signal?.aborted) throw signal.reason;
+  const waitForReady = createReadyWaiter(webapp, device, onPhase, signal);
   let response;
   try {
     response = await webapp.callDevice(device, {
@@ -31,6 +27,7 @@ export async function installPixelMugApp(webapp, config, onPhase = () => {}) {
     throw error;
   }
 
+  if (signal?.aborted) throw signal.reason;
   const code = mpyExecReturnCode(response);
   if (code === 264) {
     waitForReady.cancel();
@@ -45,12 +42,14 @@ export async function installPixelMugApp(webapp, config, onPhase = () => {}) {
   }
 
   await waitForReady.promise;
+  if (signal?.aborted) throw signal.reason;
   onPhase("ready", device);
   return { device, code };
 }
 
-function createReadyWaiter(webapp, target, onPhase) {
+function createReadyWaiter(webapp, target, onPhase, signal) {
   const targetKey = deviceKey(target);
+  const listeners = getDeviceEventListeners(webapp);
   const errors = [];
   let settled = false;
   let timer;
@@ -61,14 +60,20 @@ function createReadyWaiter(webapp, target, onPhase) {
     rejectPromise = reject;
     timer = globalThis.setTimeout(() => finish(reject, new Error("Timed out waiting for the PixelMug app to start.")), LAUNCH_TIMEOUT_MS);
   });
+  // Device events can arrive before the RPC response is returned.
+  void promise.catch(() => {});
   const finish = (handler, value) => {
     if (settled) return;
     settled = true;
     globalThis.clearTimeout(timer);
+    signal?.removeEventListener("abort", cancel);
+    listeners.delete(handleDeviceEvent);
     handler(value);
   };
-  webapp.onDeviceEvent(({ payload }) => {
-    if (settled || (payload?.device && deviceKey(payload.device) !== targetKey)) return;
+  const cancel = () => finish(resolvePromise);
+  signal?.addEventListener("abort", cancel, { once: true });
+  const handleDeviceEvent = ({ payload }) => {
+    if (payload?.device && deviceKey(payload.device) !== targetKey) return;
     for (const item of payload?.events || []) {
       const name = item.method || item.name;
       const value = String(item.params?.value || "");
@@ -81,9 +86,23 @@ function createReadyWaiter(webapp, target, onPhase) {
       if (value === "INSTALL_START" || value === "INSTALL_SUCCESS") onPhase("preparing", target);
       else if (READY_EVENTS.has(value)) finish(resolvePromise, value);
       else if (FAILED_EVENTS.has(value)) finish(rejectPromise, new Error(installFailure(value, errors)));
+      if (settled) break;
     }
-  });
-  return { promise, cancel: () => finish(() => {}, undefined) };
+  };
+  listeners.add(handleDeviceEvent);
+  return { promise, cancel };
+}
+
+function getDeviceEventListeners(webapp) {
+  let listeners = deviceEventListeners.get(webapp);
+  if (!listeners) {
+    listeners = new Set();
+    webapp.onDeviceEvent(event => {
+      for (const listener of listeners) listener(event);
+    });
+    deviceEventListeners.set(webapp, listeners);
+  }
+  return listeners;
 }
 
 function installFailure(event, errors) {
@@ -110,9 +129,4 @@ function isPixelMugS1(device) {
 
 function deviceKey(device) {
   return String(device?.deviceId || device?.raw?.device?.id || device?.slotId || device?.raw?.slot?.id || `${device?.talId || "device"}:${device?.slot || ""}`);
-}
-
-function clean(value) {
-  const result = String(value || "").trim();
-  return ["null", "undefined", "YOUR_MPS_ID"].includes(result) ? "" : result;
 }

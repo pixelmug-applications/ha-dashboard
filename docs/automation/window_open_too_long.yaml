@@ -1,0 +1,17 @@
+alias: "PixelMug · Window open too long"
+mode: single
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.bedroom_window
+    to: "on"
+    for:
+      minutes: 5
+actions:
+  - event: pixelmug_notify
+    event_data:
+      automation_entity_id: "{{ this.entity_id }}"
+      notification_id: "{{ context.id }}"
+      title: "WINDOW OPEN"
+      requires_ack: false
+      sound: false
+      ttl_seconds: 20

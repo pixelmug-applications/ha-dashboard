@@ -1,11 +1,6 @@
 # Third-party notices
 
-## Material Design Icons
+The WebApp uses Material Design Icons from Pictogrammers through `@mdi/js` 7.4.47.
 
-This application uses Material Design Icons through `@mdi/svg` 7.4.47.
-
-- Project: https://materialdesignicons.com/
-- Source: https://github.com/Templarian/MaterialDesign-SVG
-- License: Apache License 2.0
-
-The installed package contains the complete license text in `node_modules/@mdi/svg/LICENSE`.
+- [Material Design Icons](https://pictogrammers.com/library/mdi/)
+- [Package license](https://unpkg.com/@mdi/js@7.4.47/LICENSE), also included in `webapp/node_modules/@mdi/js/LICENSE`

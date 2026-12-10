@@ -1,0 +1,67 @@
+blueprint:
+  name: PixelMug actionable notification
+  description: Show a reminder on the bound PixelMug and run actions after a tap or a timeout.
+  domain: automation
+  input:
+    notification_triggers:
+      name: When to send the reminder
+      selector:
+        trigger: {}
+    notification_title:
+      name: Short title for the mug
+      default: "LAUNDRY"
+      selector:
+        text: {}
+    notification_sound:
+      name: Play the reminder sound
+      default: true
+      selector:
+        boolean: {}
+    notification_timeout:
+      name: Time to wait for a tap
+      default: 30
+      selector:
+        number:
+          min: 1
+          max: 300
+          step: 1
+          unit_of_measurement: s
+    confirmed_actions:
+      name: After a tap confirmation
+      default: []
+      selector:
+        action: {}
+    timeout_actions:
+      name: If the reminder times out
+      default: []
+      selector:
+        action: {}
+
+triggers: !input notification_triggers
+mode: parallel
+max: 4
+actions:
+  - variables:
+      notification_id: "{{ context.id }}"
+  - event: pixelmug_notify
+    event_data:
+      automation_entity_id: "{{ this.entity_id }}"
+      notification_id: "{{ notification_id }}"
+      requires_ack: true
+      title: !input notification_title
+      sound: !input notification_sound
+      ttl_seconds: !input notification_timeout
+  - wait_for_trigger:
+      - trigger: event
+        event_type: pixelmug_notification_ack
+        event_data:
+          automation_entity_id: "{{ this.entity_id }}"
+          notification_id: "{{ notification_id }}"
+    timeout:
+      seconds: !input notification_timeout
+    continue_on_timeout: true
+  - if:
+      - condition: template
+        value_template: "{{ wait.completed }}"
+    then: !input confirmed_actions
+    else: !input timeout_actions

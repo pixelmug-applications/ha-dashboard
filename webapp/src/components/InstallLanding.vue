@@ -1,49 +1,97 @@
 <script setup>
+import { mdiAlertCircleOutline, mdiArrowLeft, mdiCupOutline, mdiRefresh } from "@mdi/js";
+import DashboardBrand from "./DashboardBrand.vue";
+import { useI18n } from "../i18n.js";
+import { localizeError } from "../errorText.js";
+import pixelHome from "../../assets/pixel-home.svg";
+import pixelMugLogo from "../../assets/pixelmug-logo.svg?raw";
+
 defineProps({
+  homeName: { type: String, default: "" },
   phase: { type: String, required: true },
   error: { type: String, default: "" },
-  config: { type: Object, required: true },
   deviceName: { type: String, default: "" },
 });
-defineEmits(["install", "enter"]);
-
-const phaseText = {
-  idle: "Ready to prepare your PixelMug",
-  finding: "Finding your bound PixelMug...",
-  requesting: "Sending the app to PixelMug...",
-  preparing: "Installing the app on PixelMug...",
-  switching: "Switching to the Home Assistant app...",
-  ready: "PixelMug is ready",
-  failed: "PixelMug setup needs attention",
-};
+defineEmits(["back", "retry"]);
+const { t, locale } = useI18n();
 </script>
 
 <template>
-  <main class="install-landing">
-    <section class="install-card" aria-live="polite">
-      <div class="install-brand" aria-hidden="true">
-        <span class="install-home-roof"></span>
-        <span class="install-screen"><i></i><i></i><i></i><i></i></span>
+  <main class="install-landing household-landing">
+    <section class="install-card household-card household-home-card" data-page="launch" :aria-busy="phase !== 'failed'">
+      <DashboardBrand />
+      <div class="household-home-heading">
+        <h1>
+          <button v-if="homeName" class="heading-back" type="button" :aria-label="t('launch.back')" @click="$emit('back')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="mdiArrowLeft" /></svg>
+          </button>
+          {{ t('launch.title') }}
+        </h1>
+        <p v-if="homeName" class="household-intro">{{ homeName }}</p>
+        <img class="home-heading-illustration" :src="pixelHome" width="225" height="146" alt="" />
       </div>
-      <div class="install-copy">
-        <p class="install-kicker">HOME ASSISTANT &middot; PIXELMUG</p>
-        <h1>Home, at a glance.</h1>
-        <p>Install the lightweight state board, then open your Home Assistant dashboard.</p>
+      <div v-if="phase === 'failed'" class="launch-failure" role="alert">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="mdiAlertCircleOutline" /></svg>
+        <div><strong>{{ t('launch.failed') }}</strong><p v-if="error">{{ localizeError(error, locale) }}</p></div>
       </div>
-
-      <div class="install-status" :class="{ failed: phase === 'failed', ready: phase === 'ready' }">
-        <span class="install-status-icon" :class="{ spinning: !['idle', 'ready', 'failed'].includes(phase) }">{{ phase === 'ready' ? '\u2713' : phase === 'failed' ? '!' : '' }}</span>
-        <div>
-          <strong>{{ phaseText[phase] || phaseText.idle }}</strong>
-          <small v-if="error">{{ error }}</small>
-          <small v-else-if="deviceName">{{ deviceName }}</small>
-          <small v-else>MPS {{ config.id || 'not configured' }} &middot; {{ config.version || 'no version' }}</small>
-        </div>
+      <div v-else class="household-info discovery-status" role="status">
+        <span class="launch-status-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path :d="mdiCupOutline" /></svg></span>
+        <div><strong>{{ t(`launch.${phase}`) }}</strong><small v-if="deviceName" class="launch-device">{{ deviceName }}</small></div>
       </div>
-
-      <button v-if="phase === 'ready'" class="install-primary" type="button" @click="$emit('enter')">Open dashboard</button>
-      <button v-else class="install-primary" type="button" :disabled="!['idle', 'failed'].includes(phase)" @click="$emit('install')">{{ phase === 'failed' ? 'Try again' : phase === 'idle' ? 'Install on PixelMug' : 'Preparing...' }}</button>
-      <p class="install-help">Installation uses the PixelMug device channel bound to this chat.</p>
+      <button v-if="phase === 'failed'" class="install-primary" type="button" @click="$emit('retry')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="mdiRefresh" /></svg>
+        {{ t('settings.retry') }}
+      </button>
+      <div v-else class="launch-art" aria-hidden="true" v-html="pixelMugLogo"></div>
     </section>
   </main>
 </template>
+
+<style scoped>
+.launch-status-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #e2f0ff;
+}
+
+.launch-art {
+  display: grid;
+  place-items: center;
+  min-height: clamp(172px, 42vh, 360px);
+}
+
+.launch-art :deep(svg) {
+  width: clamp(96px, 32vw, 144px);
+  height: auto;
+}
+
+.launch-art :deep(svg > rect:first-child) {
+  fill: transparent;
+}
+
+.launch-art :deep(rect[x]) {
+  animation: 2s steps(1, end) infinite;
+}
+
+/* The asset lists the six dots row by row. All turn off together. */
+.launch-art :deep(rect:nth-of-type(2)) { animation-name: dot-one; }
+.launch-art :deep(rect:nth-of-type(3)) { animation-name: dot-two; }
+.launch-art :deep(rect:nth-of-type(4)) { animation-name: dot-three; }
+.launch-art :deep(rect:nth-of-type(5)) { animation-name: dot-four; }
+.launch-art :deep(rect:nth-of-type(6)) { animation-name: dot-five; }
+.launch-art :deep(rect:nth-of-type(7)) { animation-name: dot-six; }
+
+@keyframes dot-one   { 0%, 90% { opacity: 0; } 10% { opacity: 1; } }
+@keyframes dot-two   { 0%, 90% { opacity: 0; } 20% { opacity: 1; } }
+@keyframes dot-three { 0%, 90% { opacity: 0; } 30% { opacity: 1; } }
+@keyframes dot-four  { 0%, 90% { opacity: 0; } 40% { opacity: 1; } }
+@keyframes dot-five  { 0%, 90% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes dot-six   { 0%, 90% { opacity: 0; } 60% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .launch-art :deep(rect[x]) { animation: none; }
+}
+</style>

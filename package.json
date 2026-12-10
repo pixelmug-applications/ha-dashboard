@@ -4,17 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bot": "node bot/app.js",
-    "dev": "vite --config webapp/vite.config.js",
-    "build": "vite build --config webapp/vite.config.js",
+    "bot": "node bot/index.js",
+    "dev": "npm --prefix webapp run dev",
+    "build": "npm --prefix webapp run build",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@mdi/svg": "^7.4.47",
-    "vue": "^3.4.21"
+    "@jeejio-bubble/bot": "0.1.10",
+    "home-assistant-js-websocket": "9.9.0"
   },
-  "devDependencies": {
-    "@vitejs/plugin-vue": "^5.0.4",
-    "vite": "^5.0.8"
+  "pixelmug": {
+    "deploy": {
+      "exclude": ["bot/.data", "debug", "test"]
+    }
   }
 }

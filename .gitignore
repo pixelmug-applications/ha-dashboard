@@ -1,5 +1,5 @@
 # Local configuration and runtime state
-bot/config.js
+/bot/config.js
 bot/.data/
 .env
 .env.*
@@ -14,6 +14,8 @@ mpy/dist/
 *.mps
 
 # Test and tooling output
+/test/
+/debug/
 coverage/
 .nyc_output/
 .cache/
