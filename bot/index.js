@@ -120,8 +120,8 @@ bot.on("device_notify", async ctx => {
     if (result.status === "rejected") console.error("[ha-dashboard] PixelMug device notification failed", result.reason);
   }
 });
-bot.on("contact_added", ctx => sendBindDevice(ctx));
-bot.on("joined_group", ctx => sendBindDevice(ctx, { mentionOnly: false }));
+bot.on("contact_added", ctx => sendBindDevice(ctx, "contactWelcome"));
+bot.on("joined_group", ctx => sendBindDevice(ctx, "groupWelcome", { mentionOnly: false }));
 bot.on("message", async ctx => {
   const command = String(ctx.message?.content || ctx.message?.text || "").match(/\/[\w-]+/)?.[0].toLowerCase();
   if (command === "/binddevice") return sendBindDevice(ctx);
@@ -172,9 +172,9 @@ function clearSubscriptions(panel) {
   return panel.channel.removeSubscriptions().catch(error => console.warn("[ha-dashboard] Unable to clear subscriptions", error.message));
 }
 
-function sendBindDevice(ctx, options = {}) {
+function sendBindDevice(ctx, messageKey = "bind", options = {}) {
   const locale = localeFromContext(ctx);
-  return ctx.sendBindDevice({ content: botText(locale, "bind"), actionButtonTitle: botText(locale, "bindButton"), ...options });
+  return ctx.sendBindDevice({ content: botText(locale, messageKey), actionButtonTitle: botText(locale, "bindButton"), ...options });
 }
 
 function requestError(code, message) {
