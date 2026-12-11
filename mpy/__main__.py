@@ -37,8 +37,9 @@ REMINDER_ENTER_MS = 800
 REMINDER_ARROW_STEP_MS = 240
 MAX_NOTIFICATIONS = 4
 ACK_RETRY_MS = 200
-STATE_REQUEST_MS = 5000
-SYNC_REQUEST_MS = 30000
+STATE_FRESH_MS = 30000
+STATE_REQUEST_DEDUP_MS = 2000
+SYNC_REQUEST_MS = 300000
 STARTUP_SCREEN_MS = 3000
 CARD_STATE_HOLD_MS = 5000
 CARD_TEXT_STEP_MS = 120
@@ -160,7 +161,7 @@ class HaStateBoard:
         self.index = 0
         self.notifications = []
         now = ticks_ms()
-        self.last_state_request_ms = ticks_add(now, -STATE_REQUEST_MS)
+        self.state_request_pending = bool(self.items)
         self.last_sync_request_ms = ticks_add(now, -SYNC_REQUEST_MS)
         self.marquee_offset = 0
         self.marquee_tick = now
@@ -273,7 +274,7 @@ class HaStateBoard:
             if items:
                 now = ticks_ms()
                 self.reset_card_cycle(items[self.index], now)
-                self.last_state_request_ms = ticks_add(now, -STATE_REQUEST_MS)
+            self.state_request_pending = bool(items)
             self.report(PROTOCOL + "|CFGACK|" + revision)
         except Exception as exc:
             print("[HaStateBoard] config apply failed:", exc)
@@ -304,6 +305,7 @@ class HaStateBoard:
                 previous_count = len(self.state_lines(item)) if active else 0
                 item["state"] = state
                 item["states"] = states
+                item["state_received_ms"] = ticks_ms()
                 # Frequent updates must let the current field finish its turn.
                 if active and len(self.state_lines(item)) != previous_count:
                     self.reset_card_cycle(item, preserve_hold=True)
@@ -318,8 +320,9 @@ class HaStateBoard:
     def request_sync(self):
         self.report(PROTOCOL + "|SYNC" + ("|" + self.config_revision if self.config_revision else ""))
 
-    def request_state(self):
+    def request_state(self, now):
         # Firmware event messages can carry only 63 bytes of text.
+        self.items[self.index]["state_requested_ms"] = now
         self.report("%s|GET|%s|%d" % (PROTOCOL, self.config_revision, self.index))
 
     def receive_notification(self, payload, requires_ack):
@@ -437,9 +440,9 @@ class HaStateBoard:
         if self.items:
             if not startup:
                 self.update_card_cycle(now)
-            if ticks_diff(now, self.last_state_request_ms) >= STATE_REQUEST_MS:
-                self.request_state()
-                self.last_state_request_ms = now
+            if self.state_request_pending:
+                self.state_request_pending = False
+                self.request_state(now)
 
     def item_key(self, item):
         return "%s|%s" % (item.get("source", ""), item.get("entity_id", ""))
@@ -469,14 +472,21 @@ class HaStateBoard:
         if not self.items or self.page_slide is not None:
             return
         now = ticks_ms() if now is None else now
-        if len(self.items) > 1:
+        changed = len(self.items) > 1
+        if changed:
             outgoing = self.items[self.index]
             self.page_slide = (outgoing.copy(), self.card_status_text(outgoing, now), now)
         self.index = (self.index + 1) % len(self.items)
         item = self.items[self.index]
         self.reset_card_cycle(item, now)
-        self.request_state()
-        self.last_state_request_ms = now
+        if changed:
+            received = item.get("state_received_ms")
+            requested = item.get("state_requested_ms")
+            if received is not None and 0 <= ticks_diff(now, received) < STATE_FRESH_MS:
+                return
+            if requested is not None and 0 <= ticks_diff(now, requested) < STATE_REQUEST_DEDUP_MS:
+                return
+            self.state_request_pending = True
 
     def begin_next_state(self, now, lines):
         if self.card_state_index + 1 < len(lines):
